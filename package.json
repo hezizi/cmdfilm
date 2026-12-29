@@ -1,0 +1,19 @@
+{
+  "name": "cmdfilm",
+  "version": "0.1.0",
+  "description": "行影 · Every command tells a story.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "files": ["dist"],
+  "scripts": {
+    "check": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "node --test tests/*.test.ts",
+    "test:one": "node --test"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.3"
+  }
+}

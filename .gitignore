@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.superpowers/
+.DS_Store
+.env*
+*history
+!src/history/
+!tests/fixtures/annual.zsh_history
+!tests/fixtures/undated.zsh_history
+!tests/fixtures/empty.zsh_history
+!tests/fixtures/trends.zsh_history
+*.log
+*.tgz

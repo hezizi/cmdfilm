@@ -1,0 +1,12 @@
+: 1767196799:0;git status
+: 1767196801:0;git status && pnpm dev
+: 1767229800:2;claude
+: 1767229920:3;codex resume --last
+: 1767319200:1;git commit -m "sample\
+second line"
+: 1767321000:2;claude -p "FICTIONAL_PROMPT"
+: 1767448800:0;npm test
+: 1767448800:0;/FAKE_DIR/secret-helper --token FAKE_TOKEN
+: 1767449100:0;git diff
+pnpm install
+: 1767449101:
