@@ -1,0 +1,94 @@
+import { scanHistory, type SafeEvent } from '../history/classify.ts'
+import type { HistoryLines } from '../history/zsh.ts'
+import { localCalendar, longestStreak } from './calendar.ts'
+
+export type Range = 'overview' | 'today' | 'all' | number
+export type Summary = Awaited<ReturnType<typeof aggregate>>
+export type Stats = Summary['stats']
+type When = ReturnType<ReturnType<typeof localCalendar>['at']>
+type Endpoint = { seconds: number; command: string | null; date: string; time: string }
+type Day = { date: string; count: number; names: Set<string>; first: Endpoint; last: Endpoint }
+type Command = { name: string; count: number; dates: Set<string>; months: number[] }
+
+export function percent(n: number, total: number) {
+  return total ? (100 * n / total).toFixed(1) + '%' : '—'
+}
+const zeros = (size: number): number[] => Array(size).fill(0)
+function increment(bins: number[], index: number) {
+  bins[index] = bins[index]! + 1
+}
+
+function buckets() {
+  const hours = zeros(24)
+  const weekdays = zeros(7)
+  const months = zeros(12)
+  const dates = new Map<string, Day>()
+  const commands = new Map<string, Command>()
+  const years = new Map<string, number>()
+  let total = 0
+  let unknown = 0
+
+  function add(event: SafeEvent, when: When | null) {
+    total++
+    const { command, seconds } = event
+    if (command === null) {
+      unknown++
+    } else {
+      const item = commands.get(command) ?? {
+        name:command, count:0, dates:new Set<string>(), months:zeros(12)
+      }
+      item.count++
+      if (when) {
+        item.dates.add(when.date)
+        increment(item.months, when.month)
+      }
+      commands.set(command, item)
+    }
+    if (!when || seconds === null) return
+    const { date, time, hour, weekday, month } = when
+    const year = date.slice(0,4)
+    years.set(year, (years.get(year) ?? 0) + 1)
+    increment(hours, hour)
+    increment(weekdays, weekday)
+    increment(months, month)
+    const point = { date, time, command, seconds }
+    const day = dates.get(date) ?? { date, count:0, names:new Set<string>(), first:point, last:point }
+    day.count++
+    // Arrival order breaks ties for equal timestamps.
+    if (seconds < day.first.seconds) day.first = point
+    if (seconds >= day.last.seconds) day.last = point
+    if (command) day.names.add(command)
+    dates.set(date,day)
+  }
+
+  function finish() {
+    const days = [...dates.values()].sort((a,b) => a.date.localeCompare(b.date))
+    const rank = [...commands.values()].sort((a,b) => b.count - a.count || a.name.localeCompare(b.name,'en'))
+    return { total, unknown, rank, hours, weekdays, months, days,
+      first: days[0]?.first ?? null, last: days.at(-1)?.last ?? null,
+      years: [...years.entries()].sort(), streak:longestStreak([...dates.keys()]) }
+  }
+  return { add, finish }
+}
+
+export async function aggregate(lines: HistoryLines, range: Range, cal = localCalendar()) {
+  const selected = buckets()
+  const daily = buckets()
+  const monthly = buckets()
+  const { today, zone } = cal
+  const year = typeof range === 'number' ? String(range).padStart(4,'0') : today.slice(0,4)
+  const quality = await scanHistory(lines, event => {
+    const when = event.seconds === null ? null : cal.at(event.seconds)
+    if (range === 'overview' && when) {
+      if (when.date === today) daily.add(event,when)
+      if (when.date.slice(0,7) === today.slice(0,7)) monthly.add(event,when)
+    }
+    if (range === 'all' || (range === 'today' ? when?.date === today : when?.date.startsWith(year+'-'))) {
+      selected.add(event,when)
+    }
+  })
+  const from = quality.first === null ? null : cal.at(quality.first).date
+  const to = quality.last === null ? null : cal.at(quality.last).date
+  return { quality, from, to, range, zone, year, today, stats:selected.finish(),
+    daily:daily.finish(), monthly:monthly.finish() }
+}
