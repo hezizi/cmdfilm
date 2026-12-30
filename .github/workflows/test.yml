@@ -2,8 +2,22 @@ name: Cross-platform tests
 
 on:
   push:
+    paths-ignore:
+      - README.md
   pull_request:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: macOS runner
+        type: choice
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-latest
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.macos || 'auto' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -16,7 +30,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os:
+          - windows-latest
+          - ubuntu-latest
+          # Keep Apple silicon available for manual checks while its hosted runners are busy.
+          - ${{ inputs.macos || 'macos-26-intel' }}
     steps:
       - uses: actions/checkout@v6
         with:
