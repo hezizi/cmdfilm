@@ -3,9 +3,10 @@ import type { Range } from '../stats/aggregate.ts'
 
 export interface Query {
   range: Range
-  view: 'annual' | 'summary' | 'top' | 'doctor' | 'help' | 'version'
+  view: 'annual' | 'summary' | 'heatmap' | 'top' | 'doctor' | 'help' | 'version'
   file?: string
   plain: boolean
+  color: boolean
   top: number
 }
 
@@ -23,6 +24,8 @@ Every command tells a story.
 
 独立视图
   -t, --top <n>          常用命令排行，默认今年
+      --heatmap          年度活动日历
+      --no-color         关闭颜色
       --doctor           历史文件诊断
 
 通用选项
@@ -34,6 +37,7 @@ Every command tells a story.
 export function parseArgs(args: string[], currentYear: number): Query {
   const {values:v,positionals,tokens} = parse({args,allowPositionals:true,tokens:true,options:{
     file:{type:'string',short:'f'}, plain:{type:'boolean'},
+    heatmap:{type:'boolean'}, 'no-color':{type:'boolean'},
     today:{type:'boolean'}, year:{type:'boolean'}, all:{type:'boolean'},
     top:{type:'string',short:'t'}, doctor:{type:'boolean'},
     help:{type:'boolean',short:'h'}, version:{type:'boolean',short:'v'}
@@ -46,13 +50,14 @@ export function parseArgs(args: string[], currentYear: number): Query {
   if (ranges > 1 || (v.doctor && ranges)) throw new Error()
   if ((v.help || v.version) && (ranges || flags.length > 1)) throw new Error()
   if (v.top !== undefined && (!/^[1-9]\d*$/.test(v.top) || !Number.isSafeInteger(Number(v.top)))) throw new Error()
-  const views = [v.doctor && 'doctor', v.top && 'top'] as const
+  if (v.heatmap && (v.today || v.all)) throw new Error()
+  const views = [v.heatmap && 'heatmap', v.doctor && 'doctor', v.top && 'top'] as const
   if (views.filter(Boolean).length > 1) throw new Error()
   const view = views.find(Boolean)
   const range = v.today ? 'today' : v.all ? 'all' : year ? Number(year) :
     v.year || view ? currentYear : 'overview'
   return {
-    range, file:v.file, plain:Boolean(v.plain), top:Number(v.top ?? 10),
+    range, file:v.file, color:!v['no-color'], plain:Boolean(v.plain), top:Number(v.top ?? 10),
     view:v.help ? 'help' : v.version ? 'version' : view || (typeof range === 'number' ? 'annual' : 'summary')
   }
 }

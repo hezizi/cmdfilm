@@ -7,8 +7,10 @@ import { localCalendar } from '../stats/calendar.ts'
 import { renderText } from '../render/text.ts'
 
 import { buildView } from '../report/views.ts'
+import { renderTerminal } from '../render/terminal.ts'
 
 interface Environment {
+  width?: number
   out: (s:string) => void
   err: (s:string) => void
   source: (file?: string) => HistoryLines
@@ -29,7 +31,10 @@ export async function runCli(argv:string[], env:Environment):Promise<number> {
   }
   try {
     const data = await aggregate(env.source(q.file),q.range,env.calendar)
-    env.out(renderText(buildView(data,q)))
+    const report = buildView(data,q)
+    env.out(!q.plain && env.width && env.width >= 24
+      ? renderTerminal(report,env.width,q.color && !process.env.NO_COLOR)
+      : renderText(report))
     return 0
   } catch (err) {
     env.err((err instanceof HistoryError ? err.message : '无法生成报告。请检查输入文件。') + '\n')
@@ -40,6 +45,7 @@ export async function runCli(argv:string[], env:Environment):Promise<number> {
 if (import.meta.main) {
   process.exitCode = await runCli(process.argv.slice(2), {
     source:openHistory, calendar:localCalendar(),
+    width:process.stdout.isTTY ? process.stdout.columns : undefined,
     out:s=>process.stdout.write(s), err:s=>process.stderr.write(s)
   })
 }

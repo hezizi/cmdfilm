@@ -1,5 +1,5 @@
 import type {Query} from '../cli/args.ts'
-import {buildAnnualReport, hourPanel} from './annual.ts'
+import {buildAnnualReport, hourPanel, calendarPanels} from './annual.ts'
 import type {Summary, Stats} from '../stats/aggregate.ts'
 import { qualityLine, ranking, type Panel, type Report } from '../render/text.ts'
 
@@ -30,6 +30,8 @@ export function buildView(data:Summary, q:Query):Report {
     return {...single(title,{lines:[explanation,qualityLine(data),span]}),empty:true}
   }
   if (q.view === 'top') return single(`${title} · 命令排行`,ranking(s,q.top))
+  if (q.view === 'heatmap') return single(`${title} · 光阴`,
+    {lines:[`本年首末记录  ${s.first!.date} — ${s.last!.date}`]},...calendarPanels(data))
   if (range === 'overview') return single(title,{lines:[
     describe('今天',data.daily),describe('本月',data.monthly),describe('今年',s),'今年常用命令'
   ]},ranking(s,5))
