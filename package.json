@@ -4,7 +4,8 @@
   "description": "行影 · Every command tells a story.",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": { "node": ">=24.2" },
+  "bin": { "cmdfilm": "dist/cli/main.js" },
   "files": ["dist"],
   "scripts": {
     "check": "tsc -p tsconfig.json --noEmit",
