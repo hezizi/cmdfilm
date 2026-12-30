@@ -160,3 +160,50 @@ test('usage, version, unsupported combinations, restricted source and explicit m
   assert.match(usage, /管道.*纯文本/)
   assert.match(usage, /HISTFILE/)
 })
+
+test('CLI enforces the declared Node.js minimum even when import.meta.main is available', (t) => {
+  const { home } = sandbox(t)
+  for (const [version, supported] of [
+    ['22.23.1', false],
+    ['23.11.1', false],
+    ['24.1.9', false],
+    ['24.2.0', true],
+    ['24.10.0', true],
+    ['25.0.0', true]
+  ] as const) {
+    const hook = `Object.defineProperty(process.versions, 'node', {value: '${version}'})`
+    const result = spawnSync(
+      process.execPath,
+      ['--import', 'data:text/javascript,' + encodeURIComponent(hook), bin, '--version'],
+      { env: { HOME: home }, cwd: home, encoding: 'utf8', timeout: 5000 }
+    )
+    assert.ifError(result.error)
+    assert.equal(result.status, supported ? 0 : 1, version)
+    assert.equal(result.stdout.trim(), supported ? 'cmdfilm ' + pkg.version : '')
+    assert.equal(result.stderr.trim(), supported ? '' : `需要 Node.js 24.2 或更高版本，当前为 v${version}。`)
+  }
+})
+
+test('a Node.js without import.meta.main reports the version instead of exiting silently', (t) => {
+  const { home } = sandbox(t)
+  // Reproduce the older runtime by removing the property before the entry body runs.
+  const hook = `
+    import { registerHooks } from 'node:module'
+    registerHooks({
+      load(url, context, next) {
+        const result = next(url, context)
+        if (!url.endsWith('/dist/cli/main.js')) return result
+        const source = String(result.source).replace('\\n', '\\ndelete import.meta.main;')
+        return { ...result, source }
+      }
+    })`
+  const child = spawnSync(
+    process.execPath,
+    ['--import', 'data:text/javascript,' + encodeURIComponent(hook), bin, '--version'],
+    { env: { HOME: home }, cwd: home, encoding: 'utf8', timeout: 5000 }
+  )
+  assert.ifError(child.error)
+  assert.equal(child.stdout, '')
+  assert.ok(child.stderr.includes('24.2') && child.stderr.includes(process.version), child.stderr)
+  assert.equal(child.status, 1)
+})

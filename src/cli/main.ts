@@ -53,7 +53,13 @@ export async function runCli(argv: string[], env: Environment): Promise<number> 
   }
 }
 
-if (import.meta.main) {
+// Node 22 also has import.meta.main. Check the version independently of that flag.
+const [major = 0, minor = 0] = process.versions.node.split('.').map(Number)
+const supported = major > 24 || (major === 24 && minor >= 2)
+if (import.meta.main === undefined || (import.meta.main && !supported)) {
+  process.stderr.write(`需要 Node.js 24.2 或更高版本，当前为 v${process.versions.node}。\n`)
+  process.exitCode = 1
+} else if (import.meta.main) {
   // Stream errors can arrive after runCli has returned (e.g. an early pipe close).
   // Do not let Node print a stack trace containing local installation paths.
   const outputFailed = () => {
