@@ -1,6 +1,7 @@
 import { scanHistory, type SafeEvent } from '../history/classify.ts'
 import type { HistoryLines } from '../history/zsh.ts'
 import { localCalendar, longestStreak } from './calendar.ts'
+import { summarizeAi } from './ai.ts'
 
 export type Range = 'overview' | 'today' | 'all' | number
 export type Summary = Awaited<ReturnType<typeof aggregate>>
@@ -73,6 +74,7 @@ function buckets() {
 
 export async function aggregate(lines: HistoryLines, range: Range, cal = localCalendar()) {
   const selected = buckets()
+  const ai = summarizeAi()
   const daily = buckets()
   const monthly = buckets()
   const { today, zone } = cal
@@ -85,10 +87,11 @@ export async function aggregate(lines: HistoryLines, range: Range, cal = localCa
     }
     if (range === 'all' || (range === 'today' ? when?.date === today : when?.date.startsWith(year+'-'))) {
       selected.add(event,when)
+      ai.add(event.ai,when?.date)
     }
   })
   const from = quality.first === null ? null : cal.at(quality.first).date
   const to = quality.last === null ? null : cal.at(quality.last).date
-  return { quality, from, to, range, zone, year, today, stats:selected.finish(),
+  return { quality, from, to, range, zone, year, today, stats:selected.finish(),ai:ai.finish(),
     daily:daily.finish(), monthly:monthly.finish() }
 }

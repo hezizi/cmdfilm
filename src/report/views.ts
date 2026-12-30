@@ -1,4 +1,5 @@
 import type {Query} from '../cli/args.ts'
+import {interlude} from './ai.ts'
 import {buildAnnualReport, hourPanel, calendarPanels} from './annual.ts'
 import type {Summary, Stats} from '../stats/aggregate.ts'
 import { qualityLine, ranking, type Panel, type Report } from '../render/text.ts'
@@ -23,6 +24,10 @@ export function buildView(data:Summary, q:Query):Report {
     return single('行影 · 历史诊断', {lines:[
       `只读 · ${quality.dated ? 'Zsh 扩展历史' : quality.undated ? '普通历史' : '格式未知'}`,
       `时间戳${mode} · ${data.zone}`,qualityLine(data),span]})
+  }
+  if (q.view === 'ai') {
+    if (data.ai.total) return {title,chapters:[interlude(data,true)]}
+    return single(title,{lines:['未发现可识别的 AI 调用记录。','支持 Codex、Claude Code、Gemini CLI、Pi。',qualityLine(data)]})
   }
   if (!s.total) {
     const explanation = from ? `${label} 没有留存记录。可查看 cmdfilm ${from.slice(0,4)}` :

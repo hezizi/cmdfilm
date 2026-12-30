@@ -1,5 +1,6 @@
 import { percent, type Summary, type Stats } from '../stats/aggregate.ts'
 import { pad, peak } from '../stats/calendar.ts'
+import { interlude } from './ai.ts'
 import { qualityLine, ranking, type Chapter, type Panel, type Report } from '../render/text.ts'
 
 export const chapter = (id:string, title:string, ...panels:Panel[]):Chapter => ({id,title,panels})
@@ -83,6 +84,7 @@ export function buildAnnualReport(data: Summary):Report {
       `相伴最久  ${companion.name} · ${companion.dates.size} 天`
     ]})
   }
+  if (data.ai.total) chapters.push(interlude(data))
   const change = transition(data)
   if (change) chapters.push(change)
   chapters.push(chapter('focus','第六章 · 特写',{

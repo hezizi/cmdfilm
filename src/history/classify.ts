@@ -1,4 +1,5 @@
 import { decodeZsh, type HistoryLines } from './zsh.ts'
+import { recognizeAi, type AiCall } from './ai.ts'
 
 const known = new Set([
   'git','cd','ls','npm','pnpm','yarn','bun','node','docker','vim','nvim','ssh',
@@ -11,7 +12,7 @@ export interface SafeEvent {
   order: number
   seconds: number | null
   command: string | null
-  ai: readonly never[]
+  ai: readonly AiCall[]
 }
 
 export interface ScanResult {
@@ -82,9 +83,11 @@ function executable(words: string[]) {
 }
 
 function classifyRecord(body: string): Pick<SafeEvent, 'command' | 'ai'> {
-  const first = segments(body)[0]
-  const name = first && executable(first).name
-  return { command: name && known.has(name) ? name : null, ai: [] }
+  const calls = segments(body).map(executable)
+  const name = calls[0]?.name
+  const ai = calls.flatMap(recognizeAi)
+  const safe = name && (known.has(name) || (name === 'pi' && recognizeAi(calls[0]!).length))
+  return { command: safe ? name : null, ai }
 }
 
 export async function scanHistory(lines: HistoryLines, emit: (event: SafeEvent) => void): Promise<ScanResult> {
