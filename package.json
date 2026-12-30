@@ -1,5 +1,5 @@
 {
-  "name": "cmdfilm",
+  "name": "@yuci/cmdfilm",
   "version": "0.1.0",
   "description": "行影 · Every command tells a story.",
   "license": "MIT",
@@ -9,6 +9,7 @@
   "engines": { "node": ">=24.2" },
   "bin": { "cmdfilm": "dist/cli/main.js" },
   "files": ["dist"],
+  "publishConfig": { "access": "public" },
   "scripts": {
     "check": "tsc -p tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.build.json",

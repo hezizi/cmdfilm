@@ -9,12 +9,12 @@
 需要 Node.js 24.2 或更高版本。任选一种包管理器：
 
 ```sh
-npm install -g cmdfilm
-pnpm add -g cmdfilm
-yarn global add cmdfilm    # Yarn 1
+npm install -g @yuci/cmdfilm
+pnpm add -g @yuci/cmdfilm
+yarn global add @yuci/cmdfilm    # Yarn 1
 ```
 
-不想全局安装时，可以直接运行 `npx cmdfilm`、`pnpm dlx cmdfilm` 或 `yarn dlx cmdfilm`。Yarn 2 及以上版本没有全局安装，请用 `yarn dlx`。
+不想全局安装时，可以直接运行 `npx @yuci/cmdfilm`、`pnpm dlx @yuci/cmdfilm` 或 `yarn dlx @yuci/cmdfilm`。Yarn 2 及以上版本没有全局安装，请用 `yarn dlx`。
 
 ## 快速开始
 
