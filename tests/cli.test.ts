@@ -1,24 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runCli } from '../src/cli/main.ts'
-import { openHistory } from '../src/history/source.ts'
-import { samplePath, clock } from './samples.ts'
-import { localCalendar } from '../src/stats/calendar.ts'
-
-export async function cli(argv: string[], reject = false) {
-  let out = '', err = '', reads = 0
-  const code = await runCli(argv, {
-    out: s => { out += s }, err:s => { err += s },
-    calendar:localCalendar(clock, 'Asia/Shanghai'),
-    source(file) {
-      reads++
-      if (reject) throw new Error('PRIVATE_PATH')
-      if (!file) throw new Error('missing mock')
-      return openHistory(file)
-    }
-  })
-  return {code,out,err,reads}
-}
+import { cli } from './harness.ts'
+import { samplePath } from './samples.ts'
 
 test('minimal annual CLI is private, plain and reconcilable', async () => {
   const {out,err,code} = await cli(['2026','--file',samplePath('annual'),'--plain'])
@@ -38,4 +21,14 @@ test('do not touch files on help, version or invalid flags', async () => {
   const missing = await cli(['2026','-f','PRIVATE_PATH'],true)
   assert.equal(missing.code,1)
   assert.ok(!missing.err.includes('PRIVATE_PATH'))
+})
+
+test('reject conflicting ranges, duplicate options and invalid counts before opening', async () => {
+  for (const args of [['2026','--today'],['--year','--all'],['--top'],['--all','--all'],
+    ['--doctor','2026'],['--deep'],['--today','--doctor'],['-f',''],
+    ...['0','-1','3.5','1e4','9007199254740992'].map(n=>['--top',n])]) {
+    const r = await cli(args,true)
+    assert.equal(r.code,2)
+    assert.equal(r.reads,0)
+  }
 })

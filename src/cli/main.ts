@@ -4,7 +4,9 @@ import { openHistory, HistoryError } from '../history/source.ts'
 import type { HistoryLines } from '../history/zsh.ts'
 import { aggregate } from '../stats/aggregate.ts'
 import { localCalendar } from '../stats/calendar.ts'
-import { renderText, qualityLine, ranking } from '../render/text.ts'
+import { renderText } from '../render/text.ts'
+
+import { buildView } from '../report/views.ts'
 
 interface Environment {
   out: (s:string) => void
@@ -16,9 +18,9 @@ interface Environment {
 export async function runCli(argv:string[], env:Environment):Promise<number> {
   let q
   try {
-    q = parseArgs(argv)
+    q = parseArgs(argv,Number(env.calendar.today.slice(0,4)))
   } catch {
-    env.err('参数无效。请使用 cmdfilm --help 查看可用写法。\n')
+    env.err('参数无效或冲突。请选择一个范围和一个视图，例如 cmdfilm 2026 或 cmdfilm --today。详见 cmdfilm --help。\n')
     return 2
   }
   if (q.view === 'help' || q.view === 'version') {
@@ -27,10 +29,7 @@ export async function runCli(argv:string[], env:Environment):Promise<number> {
   }
   try {
     const data = await aggregate(env.source(q.file),q.range,env.calendar)
-    const s = data.stats
-    const lines = [qualityLine(data), `${s.total} 条 · ${s.days.length} 天`, ...ranking(s,10)]
-    if (s.first && s.last) lines.push(`${s.first.date} — ${s.last.date}`)
-    env.out(renderText({title:`行影 · ${data.year}`,chapters:[{id:'summary',title:'年度概览',panels:[{lines}]}]}))
+    env.out(renderText(buildView(data,q)))
     return 0
   } catch (err) {
     env.err((err instanceof HistoryError ? err.message : '无法生成报告。请检查输入文件。') + '\n')
