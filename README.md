@@ -38,7 +38,7 @@ cmdfilm --help
 
 | Shell | 自动查找的历史 | 日期信息 |
 | --- | --- | --- |
-| Zsh | `~/.zsh_history` 和 `$ZDOTDIR/.zsh_history` | 扩展历史的时间戳 |
+| Zsh | `~` 和 `$ZDOTDIR` 下的 `.zsh_history`、`.zhistory`、`.histfile` | 扩展历史的时间戳 |
 | Bash | `~/.bash_history` | 以 `#` 开头的时间戳行 |
 | Fish | `~/.local/share/fish/fish_history`，支持 `XDG_DATA_HOME` 和已导出的 `fish_history` 会话名 | `when` 字段 |
 | PowerShell | PSReadLine 的 `ConsoleHost_history.txt` 和 `Visual Studio Code Host_history.txt`，目录见下文 | 按无时间戳处理 |
@@ -60,7 +60,21 @@ cmdfilm -f ./backup                   # 只读这份文件，自动判断格式
 cmdfilm -f ./backup --shell bash      # 强制按 Bash 解析
 ```
 
-指定 `-f` 后不会再读其他文件，无法读取时会报错。自定义路径未导出时，可以在 Bash 或 Zsh 中使用 `cmdfilm -f "$HISTFILE"`。
+已导出的 `HISTFILE` 会先按内容识别格式，再按 `--shell` 筛选。指定 `-f` 后只读该文件，无法读取时会报错。自定义路径未导出时，可以在 Bash 或 Zsh 中使用 `cmdfilm -f "$HISTFILE"`。如果文件没有时间戳，无法判断格式，可以同时指定 `--shell`。
+
+### 让历史带上时间
+
+年报、日历和小时分布都需要时间戳。Zsh 和 Bash 默认可能不记录时间，可以自行在启动文件中开启，然后打开新终端。行影不会替你修改配置。
+
+```sh
+# Zsh，设置了 ZDOTDIR 时写入 $ZDOTDIR/.zshrc，否则写入 ~/.zshrc
+setopt EXTENDED_HISTORY
+
+# Bash，写入 ~/.bashrc（macOS 的登录 Shell 通常读取 ~/.bash_profile）
+HISTTIMEFORMAT='%F %T '
+```
+
+开启时间戳前，建议先备份历史文件。没有时间戳的旧命令无法恢复真实执行时间。Bash 追加新记录时通常会保留旧记录原样，但重写历史文件（例如执行 `history -w`）时可能给旧命令补上时间戳。Zsh 重写历史时也可能出现这种情况，导致某一天的命令数偏高。
 
 ### Windows CMD
 
