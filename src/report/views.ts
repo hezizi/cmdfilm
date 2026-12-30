@@ -1,4 +1,5 @@
 import type {Query} from '../cli/args.ts'
+import {buildAnnualReport, hourPanel} from './annual.ts'
 import type {Summary, Stats} from '../stats/aggregate.ts'
 import { qualityLine, ranking, type Panel, type Report } from '../render/text.ts'
 
@@ -32,11 +33,10 @@ export function buildView(data:Summary, q:Query):Report {
   if (range === 'overview') return single(title,{lines:[
     describe('今天',data.daily),describe('本月',data.monthly),describe('今年',s),'今年常用命令'
   ]},ranking(s,5))
-  if (range === 'today') return single(title,{lines:[describe('今天',s)]},ranking(s,5),
-    {lines:['小时分布'],bars:s.hours.map((count,h)=>({label:`${h} 时`,count}))})
+  if (range === 'today') return single(title,{lines:[describe('今天',s)]},ranking(s,5),hourPanel(s))
   if (range === 'all') return single(title,{lines:[
     `有效 ${s.total} 条 · 有时间记录的活跃日 ${s.days.length} 天`,
     qualityLine(data),span,...s.years.map(([y,n])=>`${y} 年  ${n} 条`)
   ]},ranking(s,10))
-  return single(title,{lines:[qualityLine(data),describe('全年',s),`${s.first!.date} — ${s.last!.date}`]},ranking(s,10))
+  return buildAnnualReport(data)
 }
