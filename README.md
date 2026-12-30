@@ -4,17 +4,33 @@
 
 支持 Zsh、Bash、Fish、PowerShell 和 Windows CMD。默认合并多个 Shell 的历史，所有数据只在本机处理。
 
-## 快速开始
+## 安装
 
-需要 Node.js 24.2 或更高版本。在项目根目录直接运行，无需安装依赖。
+需要 Node.js 24.2 或更高版本。任选一种包管理器：
 
 ```sh
-node src/cli/main.ts                   # 查看今天、本月和今年的概览
-node src/cli/main.ts 2026              # 查看年度报告
-node src/cli/main.ts 2026 -p           # 逐幕放映，空格继续，q 退出
-node src/cli/main.ts --all --top 10    # 查看最常用的 10 个命令
-node src/cli/main.ts --ai              # 查看 AI 工具调用统计
-node src/cli/main.ts --shell bash      # 只看 Bash 历史
+npm install -g cmdfilm
+pnpm add -g cmdfilm
+yarn global add cmdfilm    # Yarn 1
+```
+
+不想全局安装时，可以直接运行 `npx cmdfilm`、`pnpm dlx cmdfilm` 或 `yarn dlx cmdfilm`。Yarn 2 及以上版本没有全局安装，请用 `yarn dlx`。
+
+## 快速开始
+
+```sh
+cmdfilm                   # 查看今天、本月和今年的概览
+cmdfilm 2026              # 查看年度报告
+cmdfilm 2026 -p           # 逐幕放映，空格继续，q 退出
+cmdfilm --all --top 10    # 查看最常用的 10 个命令
+cmdfilm --ai              # 查看 AI 工具调用统计
+cmdfilm --shell bash      # 只看 Bash 历史
 ```
 
 年报需要带时间戳的历史记录。用 `--doctor` 检查历史来源和时间戳，用 `--help` 查看全部选项。
+
+也可以在源码目录直接运行 `node src/cli/main.ts`，无需安装依赖。
+
+## 许可证
+
+[MIT](LICENSE)
