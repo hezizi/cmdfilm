@@ -125,5 +125,3 @@ pnpm run test
 ```
 
 测试使用虚构记录。完整测试会重新编译本地入口，并在隔离 HOME 下验证命令行行为。单独运行端到端用例前先构建，再执行 `pnpm run test:one tests/e2e.test.ts`。正常或空结果返回 0，文件或运行错误返回 1，参数错误返回 2，放映时 Ctrl+C 返回 130。
-
-[开发计划与验收记录](docs/superpowers/plans/2026-12-30-cmdfilm-v0.1.md) · [产品设计讨论](cmdfilm-design-discussion.md)
