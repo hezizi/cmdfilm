@@ -140,3 +140,44 @@ test('Windows falls back to the native profile when APPDATA is missing', () => {
     'powershell', '/home/user/.local/share/powershell/PSReadLine/ConsoleHost_history.txt'
   ])
 })
+
+test('Zsh history is found under the default names of common setups', (t) => {
+  const { run, env, write, home } = setup(t)
+  const dotdir = join(home, 'dotdir')
+  write('.histfile', ': 1767319200:0;git log')
+  assert.match(run(['--doctor']), /1 份历史\nZsh · 有时间 1/)
+  write('.zhistory', 'ls |\\\ncat')
+  Object.assign(env, { ZDOTDIR: dotdir })
+  write('dotdir/.zhistory', 'pwd')
+  const doctor = run(['--doctor', '--shell', 'zsh'])
+  assert.match(doctor, /3 份历史/)
+  assert.match(doctor, /共 3 条 · 有时间 1 · 无时间 2 · 跳过 0/)
+})
+
+test('a missing history explains how to pass an unexported HISTFILE', (t) => {
+  const { run } = setup(t)
+  assert.match(run([], '', 1), /找不到历史文件.*cmdfilm -f "\$HISTFILE"/)
+  assert.match(run(['--shell', 'zsh'], '', 1), /HISTFILE/)
+  assert.doesNotMatch(run(['--shell', 'fish'], '', 1), /HISTFILE/)
+})
+
+test('filter an exported HISTFILE by content before trusting its filename', (t) => {
+  const { run, env, write } = setup(t)
+  env.SHELL = '/bin/zsh'
+  env.HISTFILE = write('.histfile', '#1767319200\ngit log')
+  for (const args of [[], ['--shell', 'bash']]) {
+    assert.match(run(['--doctor', ...args]), /1 份历史\nBash · 有时间 1/)
+  }
+  assert.match(run(['--doctor', '--shell', 'zsh'], '', 1), /找不到历史文件/)
+  env.HISTFILE = write('custom.bash_history', ': 1767319200:0;pwd')
+  assert.match(run(['--doctor', '--shell', 'zsh']), /1 份历史\nZsh · 有时间 1/)
+})
+
+test('an undated .histfile exported by Bash is counted once and only for Bash', (t) => {
+  const { run, env, write } = setup(t)
+  env.HISTFILE = write('.histfile', 'pwd\nls')
+  assert.match(run(['--doctor']), /1 份历史\nBash · 有时间 0 · 无时间 2/)
+  assert.match(run(['--shell', 'bash', '--all']), /有效 2 条/)
+  assert.match(run(['--shell', 'zsh', '--doctor'], '', 1), /找不到历史文件/)
+  assert.match(run(['--shell', 'zsh', '--doctor', '-f', env.HISTFILE]), /Zsh · 有时间 0 · 无时间 2/)
+})

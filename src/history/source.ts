@@ -6,9 +6,14 @@ import { parseShell, type HistoryFile, type Shell } from './formats.ts'
 
 export class HistoryError extends Error {}
 
-function named(path: string): Shell | undefined {
+// zsh-newuser-install suggests .histfile, and some frameworks use .zhistory.
+const zshFiles = ['.zsh_history', '.zhistory', '.histfile']
+
+function named(path: string, current?: Shell): Shell | undefined {
   const name = win32.basename(path).toLowerCase()
-  if (name.endsWith('.zsh_history')) return 'zsh'
+  // An exported .histfile can also be a plain Bash history with no format markers.
+  if (name.endsWith('.histfile') && current === 'bash') return 'bash'
+  if (zshFiles.some((file) => name.endsWith(file))) return 'zsh'
   if (name.endsWith('.bash_history')) return 'bash'
   if (name.endsWith('.cmd_history')) return 'cmd'
   if (name === 'fish_history') return 'fish'
@@ -31,7 +36,8 @@ export function candidates(
   const paths: [Shell, string][] = []
   const unixHomes = new Set([home, profile])
   for (const root of unixHomes) {
-    paths.push(['zsh', join(root, '.zsh_history')], ['bash', join(root, '.bash_history')])
+    for (const file of zshFiles) paths.push(['zsh', join(root, file)])
+    paths.push(['bash', join(root, '.bash_history')])
   }
   paths.push(['fish', join(data, 'fish', 'fish_history')], ['cmd', join(profile, '.cmd_history')])
 
@@ -50,15 +56,16 @@ export function candidates(
       paths.push(['powershell', join(dir, host + '_history.txt')])
     }
   }
-  if (env.ZDOTDIR) paths.unshift(['zsh', join(env.ZDOTDIR, '.zsh_history')])
+  const { ZDOTDIR } = env
+  if (ZDOTDIR) paths.unshift(...zshFiles.map((f): [Shell, string] => ['zsh', join(ZDOTDIR, f)]))
   if (env.fish_history && /^\w+$/.test(env.fish_history))
     paths.unshift(['fish', join(data, 'fish', env.fish_history + '_history')])
   const current = parseShell(basename(env.SHELL || env.ComSpec || env.COMSPEC || ''))
   paths.sort(([a], [b]) => Number(b === current) - Number(a === current))
   const result: [Shell | undefined, string][] = paths.filter(([s]) => !shell || shell === s)
   if (env.HISTFILE) {
-    const hint = named(env.HISTFILE)
-    if (!shell || !hint || hint === shell) result.unshift([hint ?? current, env.HISTFILE])
+    // The content of a custom HISTFILE can contradict both its name and SHELL.
+    result.unshift([named(env.HISTFILE, current) ?? current, env.HISTFILE])
   }
   return result
 }
@@ -125,6 +132,7 @@ async function* discover(
   }
   const paths: [Shell | undefined, string][] = file ? [[named(file), file]] : candidates(env, shell)
   const seen = new Set<string>()
+  let matched = false
   for (const [hint, path] of paths) {
     let handle
     try {
@@ -135,8 +143,9 @@ async function* discover(
       if (seen.has(id)) continue
       const lines = split(handle.createReadStream({ encoding: 'utf8' }))
       const source = await identify(lines, hint, file ? shell : undefined)
-      if (shell && source.format !== shell) continue
       seen.add(id)
+      if (shell && source.format !== shell) continue
+      matched = true
       yield source
     } catch (err) {
       if (file) throw new HistoryError('无法读取指定的历史文件。请检查文件与读取权限。')
@@ -145,11 +154,15 @@ async function* discover(
       await handle?.close()
     }
   }
-  if (seen.size) return
+  if (matched) return
   if (diagnostics.unreadable) throw new HistoryError('无法读取历史文件。请检查读取权限或使用 --file 指定文件。')
   if (shell === 'cmd')
     throw new HistoryError('请在 CMD 中运行 doskey /history | cmdfilm --shell cmd，或用 --file 指定导出文件。')
-  throw new HistoryError('找不到历史文件。请使用 cmdfilm --file <path> 指定。')
+  const histfile = !shell || shell === 'zsh' || shell === 'bash'
+  throw new HistoryError(
+    '找不到历史文件。请使用 cmdfilm --file <path> 指定。' +
+      (histfile ? '在 Zsh 或 Bash 中可运行 cmdfilm -f "$HISTFILE"。' : '')
+  )
 }
 
 export function openHistory(file?: string, shell?: Shell, env = process.env) {
