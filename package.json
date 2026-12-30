@@ -2,7 +2,9 @@
   "name": "cmdfilm",
   "version": "0.1.0",
   "description": "行影 · Every command tells a story.",
-  "private": true,
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/hezizi/cmdfilm.git" },
+  "keywords": ["cli", "shell-history", "terminal", "annual-report", "zsh", "bash", "fish", "powershell"],
   "type": "module",
   "engines": { "node": ">=24.2" },
   "bin": { "cmdfilm": "dist/cli/main.js" },
@@ -11,7 +13,9 @@
     "check": "tsc -p tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.build.json",
     "test": "tsc -p tsconfig.build.json && node --test tests/*.test.ts",
-    "test:one": "node --test"
+    "test:one": "node --test",
+    "prepack": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "prepublishOnly": "npm run check && npm run test"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
