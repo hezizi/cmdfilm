@@ -5,11 +5,12 @@ import type { HistoryLines } from '../history/zsh.ts'
 import { aggregate } from '../stats/aggregate.ts'
 import { localCalendar } from '../stats/calendar.ts'
 import { renderText } from '../render/text.ts'
-
+import { playable, runPlayback, type Terminal } from '../play/session.ts'
 import { buildView } from '../report/views.ts'
 import { renderTerminal } from '../render/terminal.ts'
 
 interface Environment {
+  terminal?: Terminal
   width?: number
   out: (s:string) => void
   err: (s:string) => void
@@ -32,8 +33,14 @@ export async function runCli(argv:string[], env:Environment):Promise<number> {
   try {
     const data = await aggregate(env.source(q.file),q.range,env.calendar)
     const report = buildView(data,q)
-    env.out(!q.plain && env.width && env.width >= 24
-      ? renderTerminal(report,env.width,q.color && !process.env.NO_COLOR)
+    const color=q.color && !process.env.NO_COLOR
+    if (q.play && !q.plain && !report.empty && env.terminal && playable(env.terminal)) {
+      const status=await runPlayback(report,env.terminal,color)
+      if (status===1) env.err('放映中断。可使用 --plain 查看静态年报。\n')
+      if (status!=='static') return status
+    }
+    env.out(!q.play && !q.plain && env.width && env.width >= 24 && env.terminal?.term!=='dumb'
+      ? renderTerminal(report,env.width,color)
       : renderText(report))
     return 0
   } catch (err) {
@@ -45,6 +52,7 @@ export async function runCli(argv:string[], env:Environment):Promise<number> {
 if (import.meta.main) {
   process.exitCode = await runCli(process.argv.slice(2), {
     source:openHistory, calendar:localCalendar(),
+    terminal:{input:process.stdin,output:process.stdout,term:process.env.TERM},
     width:process.stdout.isTTY ? process.stdout.columns : undefined,
     out:s=>process.stdout.write(s), err:s=>process.stderr.write(s)
   })
