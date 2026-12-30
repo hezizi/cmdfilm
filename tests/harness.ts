@@ -15,11 +15,11 @@ export async function cli(argv: string[], reject = false) {
       err += s
     },
     calendar: localCalendar(clock, 'Asia/Shanghai'),
-    source(file) {
+    source(file, shell) {
       reads++
       if (reject) throw new Error('PRIVATE_PATH')
       if (!file) throw new Error('missing mock')
-      return openHistory(file)
+      return openHistory(file, shell)
     }
   })
   return { code, out, err, reads }

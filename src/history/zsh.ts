@@ -1,5 +1,5 @@
 // Raw text stays inside history decoding/classification. Do not log a decoded row.
-type Decoded =
+export type Decoded =
   | { kind: 'dated'; seconds: number; duration: number; body: string }
   | { kind: 'undated'; body: string }
   | { kind: 'broken' }

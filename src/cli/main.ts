@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { parseArgs, help } from './args.ts'
+import { parseArgs, help, type Query } from './args.ts'
 import { openHistory, HistoryError } from '../history/source.ts'
-import type { HistoryLines } from '../history/zsh.ts'
+import type { HistoryInput } from '../history/formats.ts'
 import { aggregate } from '../stats/aggregate.ts'
 import { localCalendar } from '../stats/calendar.ts'
 import { renderText } from '../render/text.ts'
@@ -14,7 +14,7 @@ interface Environment {
   width?: number
   out: (s: string) => void
   err: (s: string) => void
-  source: (file?: string) => HistoryLines
+  source: (file?: string, shell?: Query['shell']) => HistoryInput
   calendar: ReturnType<typeof localCalendar>
 }
 
@@ -33,7 +33,7 @@ export async function runCli(argv: string[], env: Environment): Promise<number> 
     return 0
   }
   try {
-    const data = await aggregate(env.source(q.file), q.range, env.calendar)
+    const data = await aggregate(env.source(q.file, q.shell), q.range, env.calendar)
     const report = buildView(data, q)
     const color = q.color && !process.env.NO_COLOR
     if (q.play && !q.plain && !report.empty && env.terminal && playable(env.terminal)) {
