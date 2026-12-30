@@ -4,6 +4,7 @@ import type { Heat, Panel, Report } from './text.ts'
 
 export const gold = 215
 export const jade = 115
+export const legendText = '░▒▓█ 少到多  · 空  × 范围外  + 未来'
 export const ink = (text:string, tone:number, color:boolean) =>
   color && text ? `\x1b[38;5;${tone}m${text}\x1b[0m` : text
 
@@ -72,7 +73,7 @@ export function panelRows(panel:Panel,width:number,color:boolean,fraction=1,acce
   const rows=panel.lines.flatMap(line=>wrap(line,width))
   if(panel.heat) {
     rows.push(...calendarRows(panel.heat,width,color,fraction))
-    rows.push(...wrap('░▒▓█ 少到多  · 空  × 范围外  + 未来',width))
+    rows.push(...wrap(legendText,width))
   }
   if(panel.bars?.length) {
     const bars=panel.bars
@@ -80,7 +81,8 @@ export function panelRows(panel:Panel,width:number,color:boolean,fraction=1,acce
     const names=Math.max(...bars.map(b=>columns(b.label)))
     const counts=Math.max(...bars.map(b=>String(b.count).length))
     const details=Math.max(...bars.map(b=>columns(b.detail ?? '')))
-    const track=Math.min(36,width-names-counts-details-columns(panel.unit ?? '条')-6)
+    const gaps=details ? 7 : 5
+    const track=Math.min(36,width-names-counts-details-columns(panel.unit ?? '条')-gaps)
     for(const b of bars) {
       const value=String(b.count).padStart(counts)+' '+(panel.unit ?? '条')
       const right=value+(details?'  '+(b.detail ?? '').padStart(details):'')
