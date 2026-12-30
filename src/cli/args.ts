@@ -1,7 +1,9 @@
 import { parseArgs as parse } from 'node:util'
 import type { Range } from '../stats/aggregate.ts'
+import { parseShell, type Shell } from '../history/formats.ts'
 
 export interface Query {
+  shell?: Shell
   range: Range
   view: 'annual' | 'summary' | 'share' | 'heatmap' | 'ai' | 'top' | 'doctor' | 'help' | 'version'
   file?: string
@@ -33,13 +35,16 @@ Every command tells a story.
       --doctor           历史文件诊断
 
 通用选项
-  -f, --file <path>      选择历史文件
+  -f, --file <path>      只读取指定文件
+      --shell <名称>     zsh、bash、fish、powershell（pwsh）、cmd
       --no-color         关闭颜色
       --plain            纯文本
   -h, --help             使用帮助
   -v, --version          版本
 
-只读一个文件，按 --file、已导出的 HISTFILE、~/.zsh_history 的顺序选择。
+默认合并已导出的 HISTFILE 和各 Shell 的常用历史文件。--shell 可限定来源或指定文件格式。
+全部记录均无时间戳时，概览、排行和 AI 默认展示全部历史。
+CMD 当前会话可运行 doskey /history | cmdfilm --shell cmd --all。
 管道、重定向和 --plain 输出纯文本。放映需要交互终端，至少 40 列、16 行。
 --top 和 --ai 可搭配任一范围。--play、--share 和 --heatmap 仅支持年度。`
 
@@ -53,6 +58,7 @@ export function parseArgs(args: string[], currentYear: number): Query {
     allowPositionals: true,
     tokens: true,
     options: {
+      shell: { type: 'string' },
       file: { type: 'string', short: 'f' },
       plain: { type: 'boolean' },
       play: { type: 'boolean', short: 'p' },
@@ -69,6 +75,8 @@ export function parseArgs(args: string[], currentYear: number): Query {
       version: { type: 'boolean', short: 'v' }
     }
   })
+  const shell = parseShell(v.shell)
+  if (v.shell !== undefined && !shell) throw new Error()
   const flags = tokens.filter((t) => t.kind === 'option')
   const year = positionals[0]
   if (new Set(flags.map((t) => t.name)).size !== flags.length || v.file?.trim() === '')
@@ -95,13 +103,14 @@ export function parseArgs(args: string[], currentYear: number): Query {
       ? 'all'
       : year
         ? Number(year)
-        : v.year || view || v.play
+        : v.year || (view && view !== 'top' && view !== 'ai') || v.play
           ? currentYear
           : 'overview'
   return {
     play: Boolean(v.play),
     range,
     file: v.file,
+    shell,
     color: !v['no-color'],
     plain: Boolean(v.plain),
     top: Number(v.top ?? 10),

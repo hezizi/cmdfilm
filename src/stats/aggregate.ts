@@ -1,5 +1,5 @@
 import { scanHistory, type SafeEvent } from '../history/classify.ts'
-import type { HistoryLines } from '../history/zsh.ts'
+import type { HistoryInput } from '../history/formats.ts'
 import { localCalendar, longestStreak } from './calendar.ts'
 import { summarizeAi } from './ai.ts'
 
@@ -93,15 +93,20 @@ function buckets() {
   return { add, finish }
 }
 
-export async function aggregate(lines: HistoryLines, range: Range, cal = localCalendar()) {
+export async function aggregate(lines: HistoryInput, range: Range, cal = localCalendar()) {
   const selected = buckets()
   const ai = summarizeAi()
+  const undated = range === 'overview' ? { stats: buckets(), ai: summarizeAi() } : undefined
   const daily = buckets()
   const monthly = buckets()
   const { today, zone } = cal
   const year = typeof range === 'number' ? String(range).padStart(4, '0') : today.slice(0, 4)
   const quality = await scanHistory(lines, (event) => {
     const when = event.seconds === null ? null : cal.at(event.seconds)
+    if (!when && undated) {
+      undated.stats.add(event, null)
+      undated.ai.add(event.ai, null)
+    }
     if (range === 'overview' && when) {
       if (when.date === today) daily.add(event, when)
       if (when.date.slice(0, 7) === today.slice(0, 7)) monthly.add(event, when)
@@ -114,18 +119,19 @@ export async function aggregate(lines: HistoryLines, range: Range, cal = localCa
       ai.add(event.ai, event.seconds, when?.date)
     }
   })
+  const fallback = !quality.dated && quality.undated ? undated : undefined
   const from = quality.first === null ? null : cal.at(quality.first).date
   const to = quality.last === null ? null : cal.at(quality.last).date
   return {
     quality,
     from,
     to,
-    range,
+    range: fallback ? 'all' as const : range,
     zone,
     year,
     today,
-    stats: selected.finish(),
-    ai: ai.finish(),
+    stats: (fallback?.stats ?? selected).finish(),
+    ai: (fallback?.ai ?? ai).finish(),
     daily: daily.finish(),
     monthly: monthly.finish()
   }

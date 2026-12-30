@@ -2,9 +2,9 @@
 
 每一行命令，都是你留下的足迹。
 
-行影从一份本地 Zsh 历史生成年度报告。平时运行 `cmdfilm` 看今天、本月和今年的概览。想回顾整年时，输入 `cmdfilm 2026`，或者加上 `-p` 逐幕放映。
+行影合并本机的 Zsh、Bash、Fish、PowerShell 和 Windows CMD 历史，生成命令排行和年度报告。平时运行 `cmdfilm` 看今天、本月和今年的概览。想回顾整年时，输入 `cmdfilm 2026`，或者加上 `-p` 逐幕放映。
 
-v0.1 面向 macOS 和 Zsh，运行需要 **Node.js 24.2 或更高版本**。没有第三方运行时依赖。程序离线运行，不启动 Shell，不执行历史命令，不写缓存，也不改 Shell 配置。
+运行需要 **Node.js 24.2 或更高版本**。没有第三方运行时依赖。程序离线运行，不启动 Shell，不执行历史命令，不写缓存，也不改 Shell 配置。
 
 ## 先试一段虚构历史
 
@@ -32,11 +32,52 @@ cmdfilm --help
 
 ## 查看自己的记录
 
-先运行 `cmdfilm --doctor` 检查格式、时区、文件首末日期和时间戳覆盖情况。行影只读一个文件，依次考虑 `--file <path>`、当前进程能看到的 `HISTFILE` 和 `~/.zsh_history`。显式指定的文件不可读就报错。环境变量所指文件不存在时，才尝试默认文件。若 Zsh 没有导出自定义的 HISTFILE，可直接运行 `cmdfilm --doctor -f "$HISTFILE"`。
+运行 `cmdfilm --doctor` 可以查看读到了哪些 Shell 的历史、每份历史的时间戳覆盖情况和本地时区。诊断不会显示文件路径或原始命令。
+
+行影参考 `SHELL` 或 `ComSpec` 判断优先检查的 Shell，同时查找已导出的 `HISTFILE` 和下表中的可读文件。它会检查文件开头最多 64 行的格式特征，并用文件名和 Shell 信息辅助识别。多个路径指向同一个文件时只读一次。不同文件中的相同命令分别计数，备份副本也会重复计入。
+
+| Shell | 自动查找的历史 | 日期信息 |
+| --- | --- | --- |
+| Zsh | `~/.zsh_history` 和 `$ZDOTDIR/.zsh_history` | 扩展历史的时间戳 |
+| Bash | `~/.bash_history` | 以 `#` 开头的时间戳行 |
+| Fish | `~/.local/share/fish/fish_history`，支持 `XDG_DATA_HOME` 和已导出的 `fish_history` 会话名 | `when` 字段 |
+| PowerShell | PSReadLine 的 `ConsoleHost_history.txt` 和 `Visual Studio Code Host_history.txt`，目录见下文 | 按无时间戳处理 |
+| CMD | 手动保存到用户目录的 `.cmd_history` | 按无时间戳处理 |
+
+Windows 上优先使用 `%USERPROFILE%`，同时检查 Git Bash 单独设置的 `HOME` 下的 Bash 和 Zsh 历史。PowerShell 会查找 [PSReadLine 默认目录](https://learn.microsoft.com/en-us/powershell/module/psreadline/set-psreadlineoption#-historysavepath) `%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine`，也兼容 `%APPDATA%\Microsoft\PowerShell\PSReadLine`。未设置 `APPDATA` 时使用用户目录下的 `AppData\Roaming`。macOS 和 Linux 则使用 `$XDG_DATA_HOME/powershell/PSReadLine` 或 `~/.local/share/powershell/PSReadLine`。
+
+如果 PowerShell 自定义了历史文件位置，可以直接读取当前配置的文件。
+
+```powershell
+cmdfilm --doctor --shell powershell -f (Get-PSReadLineOption).HistorySavePath
+```
+
+```sh
+cmdfilm --shell bash                  # 只看 Bash
+cmdfilm --shell fish 2026             # 只看 Fish 的 2026 年
+cmdfilm --shell pwsh --all --ai       # pwsh 也可写作 powershell
+cmdfilm -f ./backup                   # 只读这份文件，自动判断格式
+cmdfilm -f ./backup --shell bash      # 强制按 Bash 解析
+```
+
+指定 `-f` 后不会再读其他文件，无法读取时会报错。自定义路径未导出时，可以在 Bash 或 Zsh 中使用 `cmdfilm -f "$HISTFILE"`。
+
+### Windows CMD
+
+CMD 的 [doskey /history](https://learn.microsoft.com/windows-server/administration/windows-commands/doskey) 能列出当前控制台内存中的命令。在 CMD 中运行下面的命令即可查看本次会话，管道输入会优先于保存的文件。
+
+```bat
+doskey /history | cmdfilm --shell cmd
+doskey /history | cmdfilm --shell cmd --ai
+```
+
+要与其他 Shell 一起统计，可以在退出前将记录保存到 `%USERPROFILE%\.cmd_history`。行影下次启动会自动读取它。导出文件包含原始参数，可能有敏感信息。已关闭且未保存的会话无法恢复。
+
+### 常用命令
 
 | 命令 | 可以看到什么 |
 | --- | --- |
-| `cmdfilm` | 今天、本月、今年的概览与今年 Top 5 |
+| `cmdfilm` | 今天、本月、今年的概览与今年 Top 5。全部记录都缺少时间时显示全历史排行 |
 | `cmdfilm --today` | 今日常用命令与小时分布 |
 | `cmdfilm 2026` 或 `cmdfilm --year` | 指定年份或今年的完整静态年报 |
 | `cmdfilm --all` | 全部有效记录、分年总量和无时间戳数量 |
@@ -47,7 +88,7 @@ cmdfilm --help
 | `cmdfilm 2026 -p` 或 `cmdfilm 2026 --play` | 手动放映年报 |
 | `cmdfilm -h` 或 `cmdfilm -v` | 帮助或版本，无需读取历史 |
 
-每次选择一个时间范围和一个视图。单独使用排行、AI、日历、分享或放映时默认今年。排行与 AI 也可配合 `--today` 或 `--all`。诊断独立使用，可加文件和输出样式选项。
+每次选择一个时间范围和一个视图。单独使用排行、AI、日历、分享或放映时默认今年。全部记录都缺少时间时，排行和 AI 默认展示全部历史。排行与 AI 也可配合 `--today` 或 `--all`。诊断独立使用，可加文件和输出样式选项。
 
 ### 放映与终端适配
 
@@ -66,7 +107,7 @@ cmdfilm --help
 
 ### 数字代表什么
 
-- 只统计文件里实际留存的逻辑记录。历史截断、去重、尚未写盘都会影响结果。Zsh 扩展历史按本地自然日分组，连续多行合为一条。损坏记录单列跳过。没有时间戳的记录只计入 `--all` 的频次，不能还原到某一天。可以用 `cmdfilm --all --top 20` 查看。
+- 只统计文件里实际留存的逻辑记录。历史截断、去重、尚未写盘都会影响结果。有时间戳的历史按本地自然日分组。Zsh 续行、Bash 时间戳之间的多行命令、Fish 转义换行和 PowerShell 反引号续行按一条统计。损坏记录单列跳过。没有时间戳的记录只计入全部历史的频次，不能还原到某一天。可以用 `cmdfilm --all --top 20` 查看。
 - `git status && pnpm dev` 给 git 记一条。无法确认的主命令归入「其他」，计入总量和占比分母，不参与排名与不同命令数。活动天数按日期去重。首末时间仅代表留存的记录，无法说明命令是否成功、工作时长或生产力。
 - AI 统计识别 Codex、Claude Code、Gemini CLI 和 Pi 的明确调用，过滤已知帮助、登录、安装等操作。支持简单前缀、管道与 `&&`。`codex && claude` 在主报告算一条，在幕间可算两条调用表达式，同一天只算一个相伴日。裸 `pi`、别名、复杂嵌套不猜测。命令名冲突和工具参数变化仍可能造成误判。
 - 使用哪个终端应用并不决定统计结果。关键是相关命令是否写入所选文件。直接打开图形应用、在应用内对话或在其他独立历史中运行的命令都不会自动出现。行影不查看 AI 工具目录，也不能统计会话时长、Token 或费用。

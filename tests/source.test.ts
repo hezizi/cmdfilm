@@ -6,6 +6,11 @@ import { tmpdir } from 'node:os'
 import { openHistory } from '../src/history/source.ts'
 import { samplePath } from './samples.ts'
 
+async function* read(file: string | undefined, histfile: string, home: string) {
+  const input = openHistory(file, undefined, { HOME: home, HISTFILE: histfile })
+  for await (const source of input.files) yield* source.lines
+}
+
 test('embedded carriage returns are data, not independent history records', async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'cmdfilm-lines-'))
   t.after(() => rm(home, { recursive: true, force: true }))
@@ -13,26 +18,26 @@ test('embedded carriage returns are data, not independent history records', asyn
   const first = ': 101:0;echo "private\r: 102:0;codex\rmore"'
   const long = ': 103:0;git ' + '一'.repeat(32000)
   await writeFile(file, first + '\r\n' + long + '\n: 104:0;ls')
-  const rows = await Array.fromAsync(openHistory(file, '', home))
+  const rows = await Array.fromAsync(read(file, '', home))
   assert.equal(rows.length, 3)
   assert.ok(rows[0] === first && rows[1] === long && rows[2] === ': 104:0;ls')
 })
 
-test('explicit input > visible HISTFILE > home, never fallback on explicit failure', async (t) => {
+test('merge visible HISTFILE and home, isolate explicit files and failures', async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'cmdfilm-test-'))
   t.after(() => rm(home, { recursive: true, force: true }))
   const env = join(home, 'env')
   await writeFile(env, 'git')
   await writeFile(join(home, '.zsh_history'), 'ls')
-  assert.deepEqual(await Array.fromAsync(openHistory(undefined, env, home)), ['git'])
-  assert.deepEqual(await Array.fromAsync(openHistory(undefined, '', home)), ['ls'])
-  assert.deepEqual(await Array.fromAsync(openHistory(undefined, env + '-missing', home)), ['ls'])
+  assert.deepEqual(await Array.fromAsync(read(undefined, env, home)), ['git', 'ls'])
+  assert.deepEqual(await Array.fromAsync(read(undefined, '', home)), ['ls'])
+  assert.deepEqual(await Array.fromAsync(read(undefined, env + '-missing', home)), ['ls'])
   const file = samplePath('annual')
   const before = await stat(file)
   const data = await readFile(file)
-  assert.equal((await Array.fromAsync(openHistory(file, env, home))).length, 12)
+  assert.equal((await Array.fromAsync(read(file, env, home))).length, 12)
   assert.ok(data.equals(await readFile(file)))
   assert.equal((await stat(file)).mtimeMs, before.mtimeMs)
-  await assert.rejects(Array.fromAsync(openHistory(env + '-missing', env, home)), /无法读取指定/)
-  await assert.rejects(Array.fromAsync(openHistory(home, env, home)), /无法读取指定/)
+  await assert.rejects(Array.fromAsync(read(env + '-missing', env, home)), /无法读取指定/)
+  await assert.rejects(Array.fromAsync(read(home, env, home)), /无法读取指定/)
 })

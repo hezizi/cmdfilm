@@ -5,6 +5,10 @@ import { buildAnnualReport, hourPanel, calendarPanels } from './annual.ts'
 import type { Summary, Stats } from '../stats/aggregate.ts'
 import { qualityLine, ranking, type Panel, type Report } from '../render/text.ts'
 
+const formats = {
+  zsh: 'Zsh', bash: 'Bash', fish: 'Fish', powershell: 'PowerShell', cmd: 'CMD', plain: '普通历史'
+}
+
 export function single(title: string, ...panels: Panel[]): Report {
   return { title, chapters: [{ id: 'summary', title: '', panels }] }
 }
@@ -27,7 +31,11 @@ export function buildView(data: Summary, q: Query): Report {
     const mode = quality.dated ? (quality.undated ? '部分可用' : '可用') : '不可用'
     return single('行影 · 历史诊断', {
       lines: [
-        `只读 · ${quality.dated ? 'Zsh 扩展历史' : quality.undated ? '普通历史' : '格式未知'}`,
+        `只读 · ${quality.sources.length} 份历史`,
+        ...quality.sources.map(({ format, dated, undated, broken }) =>
+          `${formats[format]} · 有时间 ${dated} · 无时间 ${undated} · 跳过 ${broken}`
+        ),
+        ...(quality.unreadable ? [`另有 ${quality.unreadable} 个历史文件无法读取，已跳过`] : []),
         `时间戳${mode} · ${data.zone}`,
         qualityLine(data),
         span
@@ -67,6 +75,7 @@ export function buildView(data: Summary, q: Query): Report {
           describe('今天', data.daily),
           describe('本月', data.monthly),
           describe('今年', s),
+          ...(quality.undated ? [`另有 ${quality.undated} 条无时间记录，可用 cmdfilm --all 查看`] : []),
           '今年常用命令'
         ]
       },

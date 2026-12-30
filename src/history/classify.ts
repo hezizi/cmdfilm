@@ -1,8 +1,16 @@
-import { decodeZsh, type HistoryLines } from './zsh.ts'
+import { decode, type Format, type HistoryInput } from './formats.ts'
 import { recognizeAi, type AiCall } from './ai.ts'
 
 const known = new Set([
   'git',
+  'dir',
+  'cls',
+  'type',
+  'where',
+  'get-childitem',
+  'set-location',
+  'get-content',
+  'dotnet',
   'cd',
   'ls',
   'npm',
@@ -49,6 +57,8 @@ export interface SafeEvent {
 }
 
 export interface ScanResult {
+  unreadable: number
+  sources: { format: Format; dated: number; undated: number; broken: number }[]
   dated: number
   undated: number
   broken: number
@@ -96,7 +106,7 @@ function segments(body: string) {
       words = []
       if (ch === '&') i++
     } else if (ch === '\n' && result.length && !words.length && !started) {
-      // A pipeline or && may continue on the next line of the same Zsh record.
+      // A pipeline or && may continue on the next line of the same history record.
       continue
     } else if ((ch === '#' && !started) || ';&|()<>\n'.includes(ch)) {
       break
@@ -126,9 +136,17 @@ function executable(words: string[]) {
   return { name, args: words.slice(index + 1) }
 }
 
-function classifyRecord(body: string): Pick<SafeEvent, 'command' | 'ai'> {
+function classifyRecord(body: string, format: Format): Pick<SafeEvent, 'command' | 'ai'> {
+  const windows = format === 'cmd' || format === 'powershell'
+  if (windows) {
+    if (format === 'powershell') body = body.replace(/^\s*&\s+/, '')
+    body = body.replaceAll('\\', '/')
+  }
   const { groups, nested } = segments(body)
   const calls = groups.map(executable)
+  if (windows) {
+    for (const call of calls) call.name = call.name.toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, '')
+  }
   const name = calls[0]?.name
   const ai = nested ? [] : calls.flatMap(recognizeAi)
   const safe =
@@ -137,21 +155,30 @@ function classifyRecord(body: string): Pick<SafeEvent, 'command' | 'ai'> {
 }
 
 export async function scanHistory(
-  lines: HistoryLines,
+  input: HistoryInput,
   emit: (event: SafeEvent) => void
 ): Promise<ScanResult> {
-  const stats: ScanResult = { dated: 0, undated: 0, broken: 0, first: null, last: null }
-  let order = 0
-  for await (const row of decodeZsh(lines)) {
-    order++
-    stats[row.kind]++
-    if (row.kind === 'broken') continue
-    const seconds = row.kind === 'dated' ? row.seconds : null
-    if (seconds !== null) {
-      stats.first = Math.min(stats.first ?? seconds, seconds)
-      stats.last = Math.max(stats.last ?? seconds, seconds)
-    }
-    emit({ order, seconds, ...classifyRecord(row.body) })
+  const stats: ScanResult = {
+    unreadable: 0, sources: [], dated: 0, undated: 0, broken: 0, first: null, last: null
   }
+  let order = 0
+  const files = 'files' in input ? input.files : [{ format: 'zsh' as const, lines: input }]
+  for await (const file of files) {
+    const source = { format: file.format, dated: 0, undated: 0, broken: 0 }
+    stats.sources.push(source)
+    for await (const row of decode(file)) {
+      order++
+      stats[row.kind]++
+      source[row.kind]++
+      if (row.kind === 'broken') continue
+      const seconds = row.kind === 'dated' ? row.seconds : null
+      if (seconds !== null) {
+        stats.first = Math.min(stats.first ?? seconds, seconds)
+        stats.last = Math.max(stats.last ?? seconds, seconds)
+      }
+      emit({ order, seconds, ...classifyRecord(row.body, file.format) })
+    }
+  }
+  if ('files' in input) stats.unreadable = input.diagnostics.unreadable
   return stats
 }
