@@ -47,6 +47,20 @@ test('truncated rows stay separate, including a header with invalid duration', a
   )
 })
 
+test('an invalid continued header cannot swallow the next valid record', async () => {
+  for (const bad of [': 100:\\', ': 100:x;hi\\', ': 9999999999999999:0;ls\\']) {
+    const rows = await decode([bad, ': 101:0;git\\', 'status'])
+    assert.deepEqual(
+      rows.map((r) => r.kind),
+      ['broken', 'dated']
+    )
+    assert.equal(rows[1]?.kind === 'dated' && rows[1].seconds, 101)
+  }
+  const intact = await decode([': 10:0;\\', ': 11:0;git'])
+  assert.equal(intact.length, 1)
+  assert.equal(intact[0]?.kind === 'dated' && intact[0].seconds, 10)
+})
+
 test('reject invalid times and durations and skip empty lines', async () => {
   const rows = await decode(['', '   ', ': 9999999999999999:0;ls', ': a:1;ls', ': 1:x;ls', 'git'])
   assert.deepEqual(

@@ -1,6 +1,8 @@
 export const pad = (n: number) => String(n).padStart(2, '0')
 export const dayNumber = (date: string) => Date.parse(date + 'T00:00:00Z') / 86400000
 export const dayString = (day: number) => new Date(day * 86400000).toISOString().slice(0, 10)
+// Monday is zero. Days before 1970 have negative ordinals.
+export const weekdayIndex = (day: number) => (((day + 3) % 7) + 7) % 7
 
 // Once projected to the local calendar, compare dates by ordinal, not elapsed hours.
 export function localCalendar(
@@ -26,7 +28,7 @@ export function localCalendar(
       time: `${parts.hour}:${parts.minute}`,
       hour: Number(parts.hour),
       month: Number(parts.month) - 1,
-      weekday: (dayNumber(date) + 3) % 7
+      weekday: weekdayIndex(dayNumber(date))
     }
   }
   return { zone, at, today: at(now.getTime() / 1000).date }

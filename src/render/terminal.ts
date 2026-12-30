@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from 'node:util'
-import { dayNumber, dayString } from '../stats/calendar.ts'
+import { dayNumber, dayString, weekdayIndex } from '../stats/calendar.ts'
 import type { Heat, Panel, Report } from './text.ts'
 
 export const gold = 215
@@ -33,7 +33,7 @@ export function wrap(text: string, width: number) {
 export function calendarRows(heat: Heat, width: number, color: boolean, fraction = 1) {
   const start = dayNumber(heat.year + '-01-01')
   const finish = dayNumber(heat.year + '-12-31')
-  const begin = start - ((start + 3) % 7)
+  const begin = start - weekdayIndex(start)
   const weeks = Math.ceil((finish - begin + 1) / 7)
   const values = new Map(heat.days.map((d) => [d.date, d.count]))
   const max = Math.max(1, ...values.values())

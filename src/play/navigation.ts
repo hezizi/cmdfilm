@@ -23,6 +23,7 @@ export function navigate(list: Screen[], state: State, key: string): State {
   switch (key) {
     case 'r':
       return { ...state, animating: !!current.effect }
+    case 'enter':
     case 'return':
     case 'space':
       if (state.animating) return { ...state, animating: false }

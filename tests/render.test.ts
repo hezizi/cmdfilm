@@ -26,7 +26,7 @@ test('narrow and colorless layouts keep numbers intact', async () => {
 })
 
 test('calendar accounts for every day once, even when split', () => {
-  for (const year of ['2024', '2026']) {
+  for (const year of ['1969', '2024', '2026']) {
     const heat = {
       year,
       from: year + '-01-03',

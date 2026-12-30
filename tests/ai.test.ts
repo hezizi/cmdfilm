@@ -31,6 +31,42 @@ test('F05: filter management verbs, not option values or prompt text', async () 
   assert.deepEqual(calls.ai.modes, { interactive: 0, resume: 1, task: 3, review: 1 })
 })
 
+test('a management command cannot be promoted by trailing task flags', async () => {
+  const queries = [
+    'claude mcp add demo -- docker run -p 8080:80 demo',
+    'claude mcp add demo --print',
+    'pi install demo --mode json',
+    'pi --mode json install demo',
+    'gemini --delete-session 1',
+    'pi -- --print fake'
+  ]
+  assert.equal((await aggregate(queries, 'all', cal)).ai.total, 0)
+  const regular = await aggregate(
+    ['claude -- -p', 'codex -- --help', 'gemini -p "help"'],
+    'all',
+    cal
+  )
+  assert.deepEqual(regular.ai.modes, { interactive: 2, resume: 0, task: 1, review: 0 })
+})
+
+test('simple compound calls and management verbs survive physical line breaks', async () => {
+  const s = await aggregate(
+    [
+      'git diff |\\',
+      '  claude -p "check"',
+      'git status &&\\',
+      '  gemini -p "review"',
+      'codex \\\\',
+      ' login'
+    ],
+    'all',
+    cal
+  )
+  assert.equal(s.stats.total, 3)
+  assert.equal(s.stats.rank[0]?.count, 2)
+  assert.deepEqual(s.ai.modes, { interactive: 0, resume: 0, task: 2, review: 0 })
+})
+
 test('earliest tool follows timestamp and file order, not the annual ranking', async () => {
   const s = await aggregate(
     [
@@ -114,5 +150,7 @@ test('union of dates, companion ranking, ties and optional interlude', async () 
   const yes = await cli(['2026', '--ai', '-f', samplePath('annual')])
   assert.match(yes.out, /66.7%/)
   assert.match(yes.out, /Claude Code/)
+  assert.match(yes.out, /Claude Code　2 条[^\n]*\n交互 1 · 恢复 0 · 单次 1 · 审查 0/)
+  assert.match(yes.out, /Codex　1 条[^\n]*\n交互 0 · 恢复 1 · 单次 0 · 审查 0/)
   assert.ok(!yes.out.includes('FICTIONAL'))
 })

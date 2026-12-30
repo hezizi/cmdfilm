@@ -54,6 +54,13 @@ export async function runCli(argv: string[], env: Environment): Promise<number> 
 }
 
 if (import.meta.main) {
+  // Stream errors can arrive after runCli has returned (e.g. an early pipe close).
+  // Do not let Node print a stack trace containing local installation paths.
+  const outputFailed = () => {
+    process.exitCode = 1
+  }
+  process.stdout.on('error', outputFailed)
+  process.stderr.on('error', outputFailed)
   process.exitCode = await runCli(process.argv.slice(2), {
     source: openHistory,
     calendar: localCalendar(),

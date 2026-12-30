@@ -1,9 +1,11 @@
 import type { AiCall, Tool, Mode } from '../history/ai.ts'
 
+const counts = (): Record<Mode, number> => ({ interactive: 0, resume: 0, task: 0, review: 0 })
+
 export function summarizeAi() {
-  const tools = new Map<Tool, { total: number; dates: Set<string> }>()
+  const tools = new Map<Tool, { total: number; dates: Set<string>; modes: Record<Mode, number> }>()
   const days = new Map<string, Set<Tool>>()
-  const modes: Record<Mode, number> = { interactive: 0, resume: 0, task: 0, review: 0 }
+  const modes = counts()
   let total = 0
   let undated = 0
 
@@ -12,8 +14,9 @@ export function summarizeAi() {
     for (const { tool, mode } of calls) {
       total++
       modes[mode]++
-      const item = tools.get(tool) ?? { total: 0, dates: new Set<string>() }
+      const item = tools.get(tool) ?? { total: 0, dates: new Set<string>(), modes: counts() }
       item.total++
+      item.modes[mode]++
       tools.set(tool, item)
       if (!date || seconds === null) {
         undated++
@@ -39,6 +42,7 @@ export function summarizeAi() {
         return {
           name,
           count: item.total,
+          modes: item.modes,
           days: dates.length,
           first: dates[0],
           last: dates.at(-1),

@@ -47,6 +47,7 @@ const info = new Set([
   '--help',
   '-h',
   '--list-sessions',
+  '--delete-session',
   '--list-models',
   '--export'
 ])
@@ -68,27 +69,36 @@ const valueFlags = new Set([
 // Only a positional verb can be a subcommand. A task prompt can itself be "help".
 function verbs(name: string, args: string[]) {
   const result: string[] = []
+  let firstIndex = args.length
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!
-    if (arg === '--') break
     if (valueFlags.has(arg) || (name === 'codex' && ['-p', '-c'].includes(arg))) {
       i++
       continue
     }
-    if (!arg.startsWith('-')) result.push(arg)
+    if (!arg.startsWith('-')) {
+      if (!result.length) firstIndex = i
+      result.push(arg)
+    }
     if (result.length === 2) break
   }
-  return result
+  return { verb: result[0], subcommand: result[1], firstIndex }
 }
 
 // Never return argv, user text, or a command supplied by the caller.
 export function recognizeAi({ name, args }: { name: string; args: string[] }): AiCall[] {
   if (!Object.hasOwn(tools, name)) return []
   const tool = tools[name as keyof typeof tools]
-  const [verb, subcommand] = verbs(name, args)
+  const separator = args.indexOf('--')
+  if (separator >= 0) args = args.slice(0, separator)
+  const { verb, subcommand, firstIndex } = verbs(name, args)
   if (args.some((a) => info.has(a))) return []
   const has = (...flags: string[]) => args.some((a) => flags.includes(a.split('=')[0]!))
   const task = (mode: Mode): AiCall[] => [{ tool, mode }]
+  const print = name === 'gemini' ? '--prompt' : '--print'
+  const promptIndex =
+    name === 'codex' ? -1 : args.findIndex((a) => ['-p', print].includes(a.split('=')[0]!))
+  if (verb && management.has(verb) && (promptIndex < 0 || firstIndex < promptIndex)) return []
   if (name === 'pi') {
     const mode =
       args.find((a) => a.startsWith('--mode='))?.slice(7) ??
@@ -96,8 +106,7 @@ export function recognizeAi({ name, args }: { name: string; args: string[] }): A
     if (mode === 'rpc') return []
     return mode === 'json' || has('--print') || (has('-p') && !!verb) ? task('task') : []
   }
-  if (name !== 'codex' && has('-p', name === 'claude' ? '--print' : '--prompt')) return task('task')
-  if (verb && management.has(verb)) return []
+  if (promptIndex >= 0) return task('task')
   if (name === 'codex') {
     if (verb === 'review' || ((verb === 'exec' || verb === 'e') && subcommand === 'review'))
       return task('review')

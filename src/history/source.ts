@@ -23,7 +23,16 @@ export async function* openHistory(
     try {
       handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
       if (!(await handle.stat()).isFile()) throw new HistoryError()
-      for await (const line of handle.readLines({ autoClose: false })) yield line
+      // readline treats bare CR in a quoted argument as a new command. Split on LF only.
+      const stream = handle.createReadStream({ encoding: 'utf8' })
+      let pending = ''
+      for await (const chunk of stream) {
+        const lines = chunk.split('\n')
+        lines[0] = pending + lines[0]
+        pending = lines.pop()!
+        for (const line of lines) yield line.endsWith('\r') ? line.slice(0, -1) : line
+      }
+      if (pending) yield pending
       return
     } catch (err) {
       if (file !== undefined)

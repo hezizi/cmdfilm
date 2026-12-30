@@ -26,6 +26,25 @@ test('count the leading executable once, dropping wrappers and paths', async () 
   assert.deepEqual(names, ['git', 'pnpm', 'node', 'echo', null, null, null])
 })
 
+test('known main commands still count when later arguments require shell evaluation', async () => {
+  const rows: SafeEvent[] = []
+  await scanHistory(
+    [
+      'git checkout $(git branch --show-current)',
+      'git diff && echo $(pwd)',
+      'command git log "`codex`"',
+      'git$(echo x) diff',
+      'echo "$(claude)"'
+    ],
+    (e) => rows.push(e)
+  )
+  assert.deepEqual(
+    rows.map((r) => r.command),
+    ['git', 'git', 'git', null, 'echo']
+  )
+  assert.ok(rows.every((r) => !r.ai.length))
+})
+
 test('F04: only safe fields leave the history boundary', async () => {
   const marks = [
     'PRIVATE_NAME',

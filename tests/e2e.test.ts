@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import {
   copyFileSync,
   mkdtempSync,
@@ -72,6 +73,24 @@ test('packaged CLI: offline, read-only and safe when redirected', (t) => {
   assert.equal(statSync(file).mtimeMs, before.mtimeMs)
   assert.deepEqual(readFileSync(file), readFileSync(samplePath('annual')))
   assert.deepEqual(readdirSync(home), ['PRIVATE_SOURCE'])
+})
+
+test('a closed downstream pipe never prints a stack or local path', async (t) => {
+  const { home, file } = sandbox(t)
+  const child = spawn(process.execPath, [bin, '2026', '--play', '--file', file], {
+    env: { HOME: home, HISTFILE: file, TZ: 'Asia/Shanghai' },
+    cwd: home,
+    timeout: 5000
+  })
+  const closed = once(child, 'close')
+  let err = ''
+  child.stderr.on('data', (chunk) => {
+    err += chunk
+  })
+  child.stdout.destroy()
+  const [status] = await closed
+  assert.equal(status, 1)
+  assert.ok(!err.includes('EPIPE') && !err.includes('file:') && !err.includes(home))
 })
 
 test('no argument, relative scopes and private records in every output', (t) => {

@@ -120,14 +120,12 @@ export function buildAnnualReport(data: Summary): Report {
     chapter('cast', '第四章 · 群像', ranking(s, 10))
   ]
   if (companion) {
-    chapters
-      .at(-1)!
-      .panels.push({
-        lines: [
-          `出场最多  ${s.rank[0]!.name} · ${s.rank[0]!.count} 次`,
-          `相伴最久  ${companion.name} · ${companion.dates.size} 天`
-        ]
-      })
+    chapters.at(-1)!.panels.push({
+      lines: [
+        `出场最多  ${s.rank[0]!.name} · ${s.rank[0]!.count} 次`,
+        `相伴最久  ${companion.name} · ${companion.dates.size} 天`
+      ]
+    })
   }
   if (data.ai.total) chapters.push(interlude(data))
   const change = transition(data)

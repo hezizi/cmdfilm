@@ -6,6 +6,18 @@ import { tmpdir } from 'node:os'
 import { openHistory } from '../src/history/source.ts'
 import { samplePath } from './samples.ts'
 
+test('embedded carriage returns are data, not independent history records', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'cmdfilm-lines-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const file = join(home, 'input')
+  const first = ': 101:0;echo "private\r: 102:0;codex\rmore"'
+  const long = ': 103:0;git ' + '一'.repeat(32000)
+  await writeFile(file, first + '\r\n' + long + '\n: 104:0;ls')
+  const rows = await Array.fromAsync(openHistory(file, '', home))
+  assert.equal(rows.length, 3)
+  assert.ok(rows[0] === first && rows[1] === long && rows[2] === ': 104:0;ls')
+})
+
 test('explicit input > visible HISTFILE > home, never fallback on explicit failure', async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'cmdfilm-test-'))
   t.after(() => rm(home, { recursive: true, force: true }))

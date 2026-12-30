@@ -58,7 +58,7 @@ export interface ScanResult {
 
 // Only split simple pipelines and conditional ANDs. On unfamiliar syntax,
 // retain a known leading executable but do not guess subsequent calls.
-function segments(body: string): string[][] {
+function segments(body: string) {
   const result: string[][] = []
   let words: string[] = []
   let word = ''
@@ -73,12 +73,14 @@ function segments(body: string): string[][] {
     const ch = body[i]!
     if (ch === '\\' && quote !== "'") {
       if (++i === body.length) break
+      if (body[i] === '\n') continue
       word += body[i]
       started = true
     } else if (ch === quote) {
       quote = ''
     } else if (quote !== "'" && (ch === '`' || (ch === '$' && body[i + 1] === '('))) {
-      return []
+      // Only fully read words before the substitution can identify the main command.
+      return { groups: [result[0] ?? words], nested: true }
     } else if (quote) {
       word += ch
     } else if (ch === '"' || ch === "'") {
@@ -89,10 +91,13 @@ function segments(body: string): string[][] {
       (ch === '&' && body[i + 1] === '&')
     ) {
       flush()
-      if (!words.length) return []
+      if (!words.length) return { groups: [], nested: true }
       result.push(words)
       words = []
       if (ch === '&') i++
+    } else if (ch === '\n' && result.length && !words.length && !started) {
+      // A pipeline or && may continue on the next line of the same Zsh record.
+      continue
     } else if ((ch === '#' && !started) || ';&|()<>\n'.includes(ch)) {
       break
     } else if (/\s/.test(ch)) {
@@ -102,10 +107,10 @@ function segments(body: string): string[][] {
       started = true
     }
   }
-  if (quote) return []
+  if (quote) return { groups: [], nested: true }
   flush()
   if (words.length) result.push(words)
-  return result
+  return { groups: result, nested: false }
 }
 
 function executable(words: string[]) {
@@ -122,10 +127,12 @@ function executable(words: string[]) {
 }
 
 function classifyRecord(body: string): Pick<SafeEvent, 'command' | 'ai'> {
-  const calls = segments(body).map(executable)
+  const { groups, nested } = segments(body)
+  const calls = groups.map(executable)
   const name = calls[0]?.name
-  const ai = calls.flatMap(recognizeAi)
-  const safe = name && (known.has(name) || (name === 'pi' && recognizeAi(calls[0]!).length))
+  const ai = nested ? [] : calls.flatMap(recognizeAi)
+  const safe =
+    name && (known.has(name) || (!nested && name === 'pi' && recognizeAi(calls[0]!).length))
   return { command: safe ? name : null, ai }
 }
 

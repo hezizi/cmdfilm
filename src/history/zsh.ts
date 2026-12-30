@@ -4,19 +4,25 @@ type Decoded =
   | { kind: 'undated'; body: string }
   | { kind: 'broken' }
 
-function decodeRecord(text: string): Decoded {
+// A header is confined to the first physical line. The command may span many.
+function parseHeader(text: string) {
   const header = /^: +(\d+):(\d+);/.exec(text)
   if (!header) {
-    // An invalid extended header must not reappear in all-time command counts.
-    if (/^: *(?:[+-]?\d|[^;\s]*:)/.test(text)) return { kind: 'broken' }
-    return { kind: 'undated', body: text }
+    return /^: *(?:[+-]?\d|[^;\s]*:)/.test(text) ? 'broken' : 'undated'
   }
   const seconds = Number(header[1])
   const duration = Number(header[2])
-  const body = text.slice(header[0].length)
-  if (!Number.isSafeInteger(duration) || seconds > 253402300799 || !body.trim()) {
-    return { kind: 'broken' }
-  }
+  if (!Number.isSafeInteger(duration) || seconds > 253402300799) return 'broken'
+  return { seconds, duration, length: header[0].length }
+}
+
+function decodeRecord(text: string): Decoded {
+  const header = parseHeader(text)
+  if (header === 'broken') return { kind: 'broken' }
+  if (header === 'undated') return { kind: 'undated', body: text }
+  const { seconds, duration, length } = header
+  const body = text.slice(length)
+  if (!body.trim()) return { kind: 'broken' }
   return { kind: 'dated', seconds, duration, body }
 }
 
@@ -26,6 +32,14 @@ export type HistoryLines = Iterable<string> | AsyncIterable<string>
 export async function* decodeZsh(lines: HistoryLines): AsyncGenerator<Decoded> {
   const parts: string[] = []
   for await (const line of lines) {
+    if (
+      parts.length &&
+      parseHeader(parts[0]!) === 'broken' &&
+      typeof parseHeader(line) === 'object'
+    ) {
+      yield { kind: 'broken' }
+      parts.length = 0
+    }
     // Zsh prefixes embedded newlines with an extra backslash.
     if (line.endsWith('\\')) {
       parts.push(line.slice(0, -1))
