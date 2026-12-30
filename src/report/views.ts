@@ -1,5 +1,6 @@
 import type {Query} from '../cli/args.ts'
 import {interlude} from './ai.ts'
+import {buildShareReport} from './share.ts'
 import {buildAnnualReport, hourPanel, calendarPanels} from './annual.ts'
 import type {Summary, Stats} from '../stats/aggregate.ts'
 import { qualityLine, ranking, type Panel, type Report } from '../render/text.ts'
@@ -16,6 +17,7 @@ function describe(period:string, s:Stats) {
 
 export function buildView(data:Summary, q:Query):Report {
   const { quality, range, year, stats:s, from, to } = data
+  if (q.view === 'share') return buildShareReport(data)
   const label = range === 'all' ? '全部历史' : range === 'today' ? data.today : year
   const title = `行影 · ${label}`
   const span = from ? `文件首末记录  ${from} — ${to}` : '没有可用的时间戳'
