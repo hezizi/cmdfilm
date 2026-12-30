@@ -9,6 +9,17 @@ const formats = {
   zsh: 'Zsh', bash: 'Bash', fish: 'Fish', powershell: 'PowerShell', cmd: 'CMD', plain: '普通历史'
 }
 
+const timestampSetup: Partial<Record<keyof typeof formats, string>> = {
+  zsh: 'Zsh 可在 $ZDOTDIR/.zshrc（未设置 ZDOTDIR 时用 ~/.zshrc）加入 setopt EXTENDED_HISTORY。重写历史时，旧命令可能被记为当天执行。',
+  bash: "Bash 可在 ~/.bashrc 加入 HISTTIMEFORMAT='%F %T '。重写历史时，旧命令可能被补上时间戳。"
+}
+
+// Only offer setup help for sources with no dated entries.
+function timestampAdvice({ sources }: Summary['quality']) {
+  const undated = sources.filter((s) => s.undated && !s.dated).map((s) => timestampSetup[s.format])
+  return [...new Set(undated)].filter((line) => line !== undefined)
+}
+
 export function single(title: string, ...panels: Panel[]): Report {
   return { title, chapters: [{ id: 'summary', title: '', panels }] }
 }
@@ -38,7 +49,8 @@ export function buildView(data: Summary, q: Query): Report {
         ...(quality.unreadable ? [`另有 ${quality.unreadable} 个历史文件无法读取，已跳过`] : []),
         `时间戳${mode} · ${data.zone}`,
         qualityLine(data),
-        span
+        span,
+        ...timestampAdvice(quality)
       ]
     })
   }
@@ -58,7 +70,11 @@ export function buildView(data: Summary, q: Query): Report {
       : quality.undated
         ? '缺少时间信息。试试 cmdfilm --all --top 20'
         : '没有可统计的历史记录。'
-    return { ...single(title, { lines: [explanation, qualityLine(data), span] }), empty: true }
+    const advice = from ? [] : timestampAdvice(quality)
+    return {
+      ...single(title, { lines: [explanation, qualityLine(data), span, ...advice] }),
+      empty: true
+    }
   }
   if (q.view === 'top') return single(`${title} · 命令排行`, ranking(s, q.top))
   if (q.view === 'heatmap')
@@ -91,6 +107,7 @@ export function buildView(data: Summary, q: Query): Report {
           `有效 ${s.total} 条 · 有时间记录的活跃日 ${s.days.length} 天`,
           qualityLine(data),
           span,
+          ...(from ? [] : timestampAdvice(quality)),
           ...s.years.map(([y, n]) => `${y} 年  ${n} 条`)
         ]
       },

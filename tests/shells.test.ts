@@ -181,3 +181,44 @@ test('an undated .histfile exported by Bash is counted once and only for Bash', 
   assert.match(run(['--shell', 'zsh', '--doctor'], '', 1), /找不到历史文件/)
   assert.match(run(['--shell', 'zsh', '--doctor', '-f', env.HISTFILE]), /Zsh · 有时间 0 · 无时间 2/)
 })
+
+test('undated Zsh and Bash histories explain how to enable timestamps', (t) => {
+  const { run, write } = setup(t)
+  const zsh = /Zsh.*setopt EXTENDED_HISTORY/
+  const bash = /Bash.*HISTTIMEFORMAT=/
+  const zshFile = write('.zsh_history', 'git log')
+  for (const args of [['--doctor'], ['2026'], ['--today'], []]) {
+    const out = run([...args, '-f', zshFile])
+    assert.match(out, zsh, args.join())
+    assert.doesNotMatch(out, bash)
+  }
+  write('.bash_history', 'ls')
+  assert.match(run(['--doctor']), zsh)
+  const doctor = run(['--doctor'])
+  assert.match(doctor, bash)
+  assert.match(doctor, /Bash.*重写.*旧命令/)
+  assert.doesNotMatch(doctor, /只对新命令生效/)
+})
+
+test('Zsh setup advice explains the startup file under ZDOTDIR without revealing its value', (t) => {
+  const { run, env, home, write } = setup(t)
+  Object.assign(env, { ZDOTDIR: join(home, 'SECRET') })
+  write('SECRET/.zhistory', 'pwd')
+  for (const args of [['--doctor'], ['2026'], ['--all']]) {
+    const out = run(args)
+    assert.match(out, /\$ZDOTDIR\/\.zshrc/)
+    assert.match(out, /setopt EXTENDED_HISTORY/)
+  }
+})
+
+test('timestamp advice is limited to shells that can act on it', (t) => {
+  const { run, write } = setup(t)
+  const advice = /EXTENDED_HISTORY|HISTTIMEFORMAT/
+  write('.zsh_history', 'ls\n: 1767319200:0;git log')
+  write('.cmd_history', 'dir')
+  assert.doesNotMatch(run(['--doctor']), advice)
+  assert.doesNotMatch(run(['--shell', 'cmd', '--doctor']), advice)
+  write('.bash_history', 'ls')
+  assert.match(run(['--doctor']), /HISTTIMEFORMAT/)
+  assert.doesNotMatch(run(['--all']), advice)
+})
