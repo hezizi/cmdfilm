@@ -6,20 +6,21 @@ import { tmpdir } from 'node:os'
 import { openHistory } from '../src/history/source.ts'
 import { samplePath } from './samples.ts'
 
-test('explicit input > visible HISTFILE > home, never fallback on explicit failure', async t => {
-  const home = await mkdtemp(join(tmpdir(),'cmdfilm-test-'))
-  t.after(() => rm(home,{recursive:true,force:true}))
-  const env = join(home,'env')
-  await writeFile(env,'git')
-  await writeFile(join(home,'.zsh_history'),'ls')
-  assert.deepEqual(await Array.fromAsync(openHistory(undefined,env,home)),['git'])
-  assert.deepEqual(await Array.fromAsync(openHistory(undefined,undefined,home)),['ls'])
+test('explicit input > visible HISTFILE > home, never fallback on explicit failure', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'cmdfilm-test-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const env = join(home, 'env')
+  await writeFile(env, 'git')
+  await writeFile(join(home, '.zsh_history'), 'ls')
+  assert.deepEqual(await Array.fromAsync(openHistory(undefined, env, home)), ['git'])
+  assert.deepEqual(await Array.fromAsync(openHistory(undefined, '', home)), ['ls'])
+  assert.deepEqual(await Array.fromAsync(openHistory(undefined, env + '-missing', home)), ['ls'])
   const file = samplePath('annual')
   const before = await stat(file)
   const data = await readFile(file)
-  assert.equal((await Array.fromAsync(openHistory(file,env,home))).length,12)
+  assert.equal((await Array.fromAsync(openHistory(file, env, home))).length, 12)
   assert.ok(data.equals(await readFile(file)))
-  assert.equal((await stat(file)).mtimeMs,before.mtimeMs)
-  await assert.rejects(Array.fromAsync(openHistory(env+'-missing',env,home)), /无法读取指定/)
-  await assert.rejects(Array.fromAsync(openHistory(home,env,home)), /无法读取指定/)
+  assert.equal((await stat(file)).mtimeMs, before.mtimeMs)
+  await assert.rejects(Array.fromAsync(openHistory(env + '-missing', env, home)), /无法读取指定/)
+  await assert.rejects(Array.fromAsync(openHistory(home, env, home)), /无法读取指定/)
 })

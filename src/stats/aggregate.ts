@@ -12,7 +12,7 @@ type Day = { date: string; count: number; names: Set<string>; first: Endpoint; l
 type Command = { name: string; count: number; dates: Set<string>; months: number[] }
 
 export function percent(n: number, total: number) {
-  return total ? (100 * n / total).toFixed(1) + '%' : '—'
+  return total ? ((100 * n) / total).toFixed(1) + '%' : '—'
 }
 const zeros = (size: number): number[] => Array(size).fill(0)
 function increment(bins: number[], index: number) {
@@ -36,7 +36,10 @@ function buckets() {
       unknown++
     } else {
       const item = commands.get(command) ?? {
-        name:command, count:0, dates:new Set<string>(), months:zeros(12)
+        name: command,
+        count: 0,
+        dates: new Set<string>(),
+        months: zeros(12)
       }
       item.count++
       if (when) {
@@ -47,27 +50,45 @@ function buckets() {
     }
     if (!when || seconds === null) return
     const { date, time, hour, weekday, month } = when
-    const year = date.slice(0,4)
+    const year = date.slice(0, 4)
     years.set(year, (years.get(year) ?? 0) + 1)
     increment(hours, hour)
     increment(weekdays, weekday)
     increment(months, month)
     const point = { date, time, command, seconds }
-    const day = dates.get(date) ?? { date, count:0, names:new Set<string>(), first:point, last:point }
+    const day = dates.get(date) ?? {
+      date,
+      count: 0,
+      names: new Set<string>(),
+      first: point,
+      last: point
+    }
     day.count++
     // Arrival order breaks ties for equal timestamps.
     if (seconds < day.first.seconds) day.first = point
     if (seconds >= day.last.seconds) day.last = point
     if (command) day.names.add(command)
-    dates.set(date,day)
+    dates.set(date, day)
   }
 
   function finish() {
-    const days = [...dates.values()].sort((a,b) => a.date.localeCompare(b.date))
-    const rank = [...commands.values()].sort((a,b) => b.count - a.count || a.name.localeCompare(b.name,'en'))
-    return { total, unknown, rank, hours, weekdays, months, days,
-      first: days[0]?.first ?? null, last: days.at(-1)?.last ?? null,
-      years: [...years.entries()].sort(), streak:longestStreak([...dates.keys()]) }
+    const days = [...dates.values()].sort((a, b) => a.date.localeCompare(b.date))
+    const rank = [...commands.values()].sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name, 'en')
+    )
+    return {
+      total,
+      unknown,
+      rank,
+      hours,
+      weekdays,
+      months,
+      days,
+      first: days[0]?.first ?? null,
+      last: days.at(-1)?.last ?? null,
+      years: [...years.entries()].sort(),
+      streak: longestStreak([...dates.keys()])
+    }
   }
   return { add, finish }
 }
@@ -78,20 +99,34 @@ export async function aggregate(lines: HistoryLines, range: Range, cal = localCa
   const daily = buckets()
   const monthly = buckets()
   const { today, zone } = cal
-  const year = typeof range === 'number' ? String(range).padStart(4,'0') : today.slice(0,4)
-  const quality = await scanHistory(lines, event => {
+  const year = typeof range === 'number' ? String(range).padStart(4, '0') : today.slice(0, 4)
+  const quality = await scanHistory(lines, (event) => {
     const when = event.seconds === null ? null : cal.at(event.seconds)
     if (range === 'overview' && when) {
-      if (when.date === today) daily.add(event,when)
-      if (when.date.slice(0,7) === today.slice(0,7)) monthly.add(event,when)
+      if (when.date === today) daily.add(event, when)
+      if (when.date.slice(0, 7) === today.slice(0, 7)) monthly.add(event, when)
     }
-    if (range === 'all' || (range === 'today' ? when?.date === today : when?.date.startsWith(year+'-'))) {
-      selected.add(event,when)
-      ai.add(event.ai,when?.date)
+    if (
+      range === 'all' ||
+      (range === 'today' ? when?.date === today : when?.date.startsWith(year + '-'))
+    ) {
+      selected.add(event, when)
+      ai.add(event.ai, event.seconds, when?.date)
     }
   })
   const from = quality.first === null ? null : cal.at(quality.first).date
   const to = quality.last === null ? null : cal.at(quality.last).date
-  return { quality, from, to, range, zone, year, today, stats:selected.finish(),ai:ai.finish(),
-    daily:daily.finish(), monthly:monthly.finish() }
+  return {
+    quality,
+    from,
+    to,
+    range,
+    zone,
+    year,
+    today,
+    stats: selected.finish(),
+    ai: ai.finish(),
+    daily: daily.finish(),
+    monthly: monthly.finish()
+  }
 }

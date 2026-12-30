@@ -1,37 +1,111 @@
-const tools = {codex:'Codex', claude:'Claude Code', gemini:'Gemini CLI', pi:'Pi'} as const
-export type Tool = typeof tools[keyof typeof tools]
-export type Mode = 'interactive'|'resume'|'task'|'review'
-export interface AiCall {tool: Tool; mode:Mode}
+const tools = { codex: 'Codex', claude: 'Claude Code', gemini: 'Gemini CLI', pi: 'Pi' } as const
+export type Tool = (typeof tools)[keyof typeof tools]
+export type Mode = 'interactive' | 'resume' | 'task' | 'review'
+export interface AiCall {
+  tool: Tool
+  mode: Mode
+}
 
 const management = new Set([
-  'auth','help','version','login','logout','mcp','mcp-server','app-server',
-  'update','upgrade','install','uninstall','doctor','config','plugins','plugin',
-  'extensions','skills','hooks','completion','list','status','settings','debug',
-  'features','sandbox','cloud','remote-control','agents','models','add','remove'
+  'auth',
+  'help',
+  'version',
+  'login',
+  'logout',
+  'mcp',
+  'mcp-server',
+  'app-server',
+  'update',
+  'upgrade',
+  'install',
+  'uninstall',
+  'doctor',
+  'config',
+  'plugins',
+  'plugin',
+  'extensions',
+  'skills',
+  'hooks',
+  'completion',
+  'list',
+  'status',
+  'settings',
+  'debug',
+  'features',
+  'sandbox',
+  'cloud',
+  'remote-control',
+  'agents',
+  'models',
+  'add',
+  'remove'
 ])
-const info = new Set(['--version','-v','-V','--help','-h','--list-sessions','--list-models','--export'])
+const info = new Set([
+  '--version',
+  '-v',
+  '-V',
+  '--help',
+  '-h',
+  '--list-sessions',
+  '--list-models',
+  '--export'
+])
+const valueFlags = new Set([
+  '-m',
+  '--model',
+  '--provider',
+  '--mode',
+  '--profile',
+  '--config',
+  '-C',
+  '--cd',
+  '--output-format',
+  '--input-format',
+  '--system-prompt',
+  '--append-system-prompt'
+])
+
+// Only a positional verb can be a subcommand. A task prompt can itself be "help".
+function verbs(name: string, args: string[]) {
+  const result: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!
+    if (arg === '--') break
+    if (valueFlags.has(arg) || (name === 'codex' && ['-p', '-c'].includes(arg))) {
+      i++
+      continue
+    }
+    if (!arg.startsWith('-')) result.push(arg)
+    if (result.length === 2) break
+  }
+  return result
+}
 
 // Never return argv, user text, or a command supplied by the caller.
-export function recognizeAi({name,args}:{name:string;args:string[]}):AiCall[] {
-  if (!Object.hasOwn(tools,name)) return []
+export function recognizeAi({ name, args }: { name: string; args: string[] }): AiCall[] {
+  if (!Object.hasOwn(tools, name)) return []
   const tool = tools[name as keyof typeof tools]
-  const verb = args.find(a=>!a.startsWith('-'))
-  if (args.some(a=>info.has(a)) || (verb && management.has(verb))) return []
-  const has = (...flags:string[]) => args.some(a=>flags.includes(a.split('=')[0]!))
-  const task = (mode:Mode):AiCall[] => [{tool,mode}]
-  if (name==='pi') {
-    const mode = args.find(a=>a.startsWith('--mode='))?.slice(7) ??
-      (args.includes('--mode') ? args[args.indexOf('--mode')+1] : undefined)
-    if (mode==='rpc') return []
-    return mode==='json' || has('--print') || (has('-p') && !!verb) ? task('task') : []
+  const [verb, subcommand] = verbs(name, args)
+  if (args.some((a) => info.has(a))) return []
+  const has = (...flags: string[]) => args.some((a) => flags.includes(a.split('=')[0]!))
+  const task = (mode: Mode): AiCall[] => [{ tool, mode }]
+  if (name === 'pi') {
+    const mode =
+      args.find((a) => a.startsWith('--mode='))?.slice(7) ??
+      (args.includes('--mode') ? args[args.indexOf('--mode') + 1] : undefined)
+    if (mode === 'rpc') return []
+    return mode === 'json' || has('--print') || (has('-p') && !!verb) ? task('task') : []
   }
-  if (name==='codex') {
-    if (verb==='review') return task('review')
-    if (verb==='exec' || verb==='e') return task('task')
-    if (verb==='resume') return task('resume')
+  if (name !== 'codex' && has('-p', name === 'claude' ? '--print' : '--prompt')) return task('task')
+  if (verb && management.has(verb)) return []
+  if (name === 'codex') {
+    if (verb === 'review' || ((verb === 'exec' || verb === 'e') && subcommand === 'review'))
+      return task('review')
+    if (verb === 'exec' || verb === 'e') return task('task')
+    if (verb === 'resume') return task('resume')
   } else {
-    if (has('-p',name==='claude'?'--print':'--prompt')) return task('task')
-    if (has('-r','--resume') || (name==='claude' && has('-c','--continue'))) return task('resume')
+    if (has('-r', '--resume') || (name === 'claude' && has('-c', '--continue')))
+      return task('resume')
   }
   return task('interactive')
 }

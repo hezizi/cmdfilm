@@ -4,10 +4,17 @@ import { samplePath, clock } from './samples.ts'
 import { localCalendar } from '../src/stats/calendar.ts'
 
 export async function cli(argv: string[], reject = false) {
-  let out = '', err = '', reads = 0
+  let out = '',
+    err = '',
+    reads = 0
   const code = await runCli(argv, {
-    out: s => { out += s }, err:s => { err += s },
-    calendar:localCalendar(clock, 'Asia/Shanghai'),
+    out: (s) => {
+      out += s
+    },
+    err: (s) => {
+      err += s
+    },
+    calendar: localCalendar(clock, 'Asia/Shanghai'),
     source(file) {
       reads++
       if (reject) throw new Error('PRIVATE_PATH')
@@ -15,5 +22,5 @@ export async function cli(argv: string[], reject = false) {
       return openHistory(file)
     }
   })
-  return {code,out,err,reads}
+  return { code, out, err, reads }
 }

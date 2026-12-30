@@ -12,18 +12,20 @@ import { renderTerminal } from '../render/terminal.ts'
 interface Environment {
   terminal?: Terminal
   width?: number
-  out: (s:string) => void
-  err: (s:string) => void
+  out: (s: string) => void
+  err: (s: string) => void
   source: (file?: string) => HistoryLines
   calendar: ReturnType<typeof localCalendar>
 }
 
-export async function runCli(argv:string[], env:Environment):Promise<number> {
+export async function runCli(argv: string[], env: Environment): Promise<number> {
   let q
   try {
-    q = parseArgs(argv,Number(env.calendar.today.slice(0,4)))
+    q = parseArgs(argv, Number(env.calendar.today.slice(0, 4)))
   } catch {
-    env.err('参数无效或冲突。请选择一个范围和一个视图，例如 cmdfilm 2026 或 cmdfilm --today。详见 cmdfilm --help。\n')
+    env.err(
+      '参数无效或冲突。请选择一个范围和一个视图，例如 cmdfilm 2026 或 cmdfilm --today。详见 cmdfilm --help。\n'
+    )
     return 2
   }
   if (q.view === 'help' || q.view === 'version') {
@@ -31,17 +33,19 @@ export async function runCli(argv:string[], env:Environment):Promise<number> {
     return 0
   }
   try {
-    const data = await aggregate(env.source(q.file),q.range,env.calendar)
-    const report = buildView(data,q)
-    const color=q.color && !process.env.NO_COLOR
+    const data = await aggregate(env.source(q.file), q.range, env.calendar)
+    const report = buildView(data, q)
+    const color = q.color && !process.env.NO_COLOR
     if (q.play && !q.plain && !report.empty && env.terminal && playable(env.terminal)) {
-      const status=await runPlayback(report,env.terminal,color)
-      if (status===1) env.err('放映中断。可使用 --plain 查看静态年报。\n')
-      if (status!=='static') return status
+      const status = await runPlayback(report, env.terminal, color)
+      if (status === 1) env.err('放映中断。可使用 --plain 查看静态年报。\n')
+      if (status !== 'static') return status
     }
-    env.out(!q.play && !q.plain && env.width && env.width >= 24 && env.terminal?.term!=='dumb'
-      ? renderTerminal(report,env.width,color)
-      : renderText(report))
+    env.out(
+      !q.play && !q.plain && env.width && env.width >= 24 && env.terminal?.term !== 'dumb'
+        ? renderTerminal(report, env.width, color)
+        : renderText(report)
+    )
     return 0
   } catch (err) {
     env.err((err instanceof HistoryError ? err.message : '无法生成报告。请检查输入文件。') + '\n')
@@ -51,9 +55,11 @@ export async function runCli(argv:string[], env:Environment):Promise<number> {
 
 if (import.meta.main) {
   process.exitCode = await runCli(process.argv.slice(2), {
-    source:openHistory, calendar:localCalendar(),
-    terminal:{input:process.stdin,output:process.stdout,term:process.env.TERM},
-    width:process.stdout.isTTY ? process.stdout.columns : undefined,
-    out:s=>process.stdout.write(s), err:s=>process.stderr.write(s)
+    source: openHistory,
+    calendar: localCalendar(),
+    terminal: { input: process.stdin, output: process.stdout, term: process.env.TERM },
+    width: process.stdout.isTTY ? process.stdout.columns : undefined,
+    out: (s) => process.stdout.write(s),
+    err: (s) => process.stderr.write(s)
   })
 }

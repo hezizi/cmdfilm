@@ -2,10 +2,43 @@ import { decodeZsh, type HistoryLines } from './zsh.ts'
 import { recognizeAi, type AiCall } from './ai.ts'
 
 const known = new Set([
-  'git','cd','ls','npm','pnpm','yarn','bun','node','docker','vim','nvim','ssh',
-  'pwd','echo','cat','rg','grep','open','mkdir','rm','cp','mv','touch','clear',
-  'code','brew','npx','python','python3','cargo','go','make','curl','cmdfilm',
-  'claude','codex','gemini'
+  'git',
+  'cd',
+  'ls',
+  'npm',
+  'pnpm',
+  'yarn',
+  'bun',
+  'node',
+  'docker',
+  'vim',
+  'nvim',
+  'ssh',
+  'pwd',
+  'echo',
+  'cat',
+  'rg',
+  'grep',
+  'open',
+  'mkdir',
+  'rm',
+  'cp',
+  'mv',
+  'touch',
+  'clear',
+  'code',
+  'brew',
+  'npx',
+  'python',
+  'python3',
+  'cargo',
+  'go',
+  'make',
+  'curl',
+  'cmdfilm',
+  'claude',
+  'codex',
+  'gemini'
 ])
 
 export interface SafeEvent {
@@ -44,15 +77,17 @@ function segments(body: string): string[][] {
       started = true
     } else if (ch === quote) {
       quote = ''
-    } else if (quote !== "'" && (ch === '`' || (ch === '$' && body[i+1] === '('))) {
+    } else if (quote !== "'" && (ch === '`' || (ch === '$' && body[i + 1] === '('))) {
       return []
     } else if (quote) {
       word += ch
     } else if (ch === '"' || ch === "'") {
       quote = ch
       started = true
-    } else if (ch === '|' && !['|','&'].includes(body[i+1]!) ||
-               ch === '&' && body[i+1] === '&') {
+    } else if (
+      (ch === '|' && !['|', '&'].includes(body[i + 1]!)) ||
+      (ch === '&' && body[i + 1] === '&')
+    ) {
       flush()
       if (!words.length) return []
       result.push(words)
@@ -75,8 +110,12 @@ function segments(body: string): string[][] {
 
 function executable(words: string[]) {
   let index = 0
-  while (/^[a-zA-Z_]\w*=/.test(words[index] ?? '') ||
-         words[index] === 'env' || words[index] === 'command') index++
+  while (
+    /^[a-zA-Z_]\w*=/.test(words[index] ?? '') ||
+    words[index] === 'env' ||
+    words[index] === 'command'
+  )
+    index++
   const file = words[index] ?? ''
   const name = /[$*?~{}[\]]/.test(file) ? '' : file.slice(file.lastIndexOf('/') + 1)
   return { name, args: words.slice(index + 1) }
@@ -90,7 +129,10 @@ function classifyRecord(body: string): Pick<SafeEvent, 'command' | 'ai'> {
   return { command: safe ? name : null, ai }
 }
 
-export async function scanHistory(lines: HistoryLines, emit: (event: SafeEvent) => void): Promise<ScanResult> {
+export async function scanHistory(
+  lines: HistoryLines,
+  emit: (event: SafeEvent) => void
+): Promise<ScanResult> {
   const stats: ScanResult = { dated: 0, undated: 0, broken: 0, first: null, last: null }
   let order = 0
   for await (const row of decodeZsh(lines)) {
