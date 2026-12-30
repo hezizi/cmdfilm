@@ -1,9 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { mkdtemp, writeFile, rm, stat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { openHistory } from '../src/history/source.ts'
+import { cli } from './harness.ts'
 import { samplePath } from './samples.ts'
 
 async function* read(file: string | undefined, histfile: string, home: string) {
@@ -40,4 +43,26 @@ test('merge visible HISTFILE and home, isolate explicit files and failures', asy
   assert.equal((await stat(file)).mtimeMs, before.mtimeMs)
   await assert.rejects(Array.fromAsync(read(env + '-missing', env, home)), /无法读取指定/)
   await assert.rejects(Array.fromAsync(read(home, env, home)), /无法读取指定/)
+})
+
+test('close each history file once when a package manager replaces the file handle', async (t) => {
+  // Yarn PnP handles are plain descriptors, so closing one twice fails with EBADF.
+  t.mock.method(fs.promises, 'open', async (path: string, flags: number) => {
+    const fd = fs.openSync(path, flags)
+    return {
+      stat: async (options: { bigint: true }) => fs.fstatSync(fd, options),
+      createReadStream: (options: object) => fs.createReadStream('', { ...options, fd }),
+      close: async () => fs.closeSync(fd)
+    }
+  })
+  syncBuiltinESMExports()
+  try {
+    const { code, out, err } = await cli(['2026', '--file', samplePath('annual'), '--plain'])
+    assert.equal(err, '')
+    assert.equal(code, 0)
+    assert.ok(out.includes('2026-01-03'))
+  } finally {
+    t.mock.restoreAll()
+    syncBuiltinESMExports()
+  }
 })

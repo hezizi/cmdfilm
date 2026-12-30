@@ -141,7 +141,8 @@ async function* discover(
       if (!stat.isFile()) throw new HistoryError()
       const id = stat.ino ? `${stat.dev}:${stat.ino}` : resolve(path)
       if (seen.has(id)) continue
-      const lines = split(handle.createReadStream({ encoding: 'utf8' }))
+      // The finally block closes the handle. Under Yarn PnP a second close fails with EBADF.
+      const lines = split(handle.createReadStream({ encoding: 'utf8', autoClose: false }))
       const source = await identify(lines, hint, file ? shell : undefined)
       seen.add(id)
       if (shell && source.format !== shell) continue
