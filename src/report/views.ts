@@ -107,7 +107,7 @@ export function buildView(data: Summary, q: Query): Report {
         ]
       },
       ranking(s, 5),
-      { lines: ['✦  年度关键词 · ' + word, reason], note: 'cmdfilm -i 探索   /   cmdfilm -p 放映' }
+      { lines: ['✦  年度关键词 · ' + word, reason], note: 'cmdfilm 探索   /   cmdfilm -p 放映' }
     )
   }
   if (range === 'today')

@@ -17,8 +17,8 @@ npx @yuci/cmdfilm --demo
 ```sh
 npm install -g @yuci/cmdfilm
 
-cmdfilm                   # 查看今天、本月和今年的概览
-cmdfilm -i                # 进入探索首页
+cmdfilm                   # 打开首页
+cmdfilm --plain           # 用纯文本查看今天、本月和今年的概览
 cmdfilm 2026 -p           # 放映 2026 年报，可替换年份
 cmdfilm 2026 --export png # 保存年度海报
 cmdfilm --all --top 10    # 查看全部历史中最常用的 10 个命令

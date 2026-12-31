@@ -172,7 +172,7 @@ export function dashboard(
   })
   if (!p) {
     const lines = [stats.total ? stats.total + ' 条命令 · 缺少时间戳' : '没有可统计的记录']
-    if (!stats.total && data.quality.undated) lines.push('缺少时间戳，试试 cmdfilm -i')
+    if (!stats.total && data.quality.undated) lines.push('缺少时间戳，试试 cmdfilm')
     if (!stats.total && data.from) lines.push('试试 cmdfilm ' + data.from.slice(0, 4) + ' -i')
     return [...lines, '', ...list]
   }

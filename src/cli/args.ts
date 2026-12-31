@@ -22,10 +22,10 @@ export const help = `行影 · CmdFilm
 Every command tells a story.
 
   cmdfilm [年份] [选项]
-  cmdfilm                今天、本月、今年
+  cmdfilm                打开首页，方向键选择，回车进入
   cmdfilm --demo         体验虚构片场，不读取本机历史
   cmdfilm --demo -p      直接放映虚构年报
-  cmdfilm -i             进入探索首页，方向键选择，回车进入
+  cmdfilm --plain        今天、本月、今年的纯文本概览
   cmdfilm 2026           查看年度报告
   cmdfilm 2026 -p        逐幕放映，空格继续，? 帮助，q 退出
   cmdfilm 2026 --export png -o year.png
