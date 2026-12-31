@@ -53,7 +53,7 @@ function setup(flag = '-p') {
   const terminal = { input, output, term: 'xterm' }
   const results = { out: '', err: '', reads: 0 }
   function run(args: string[] = [], file = 'annual') {
-    return runCli([flag, ...args], {
+    return runCli([...(flag ? [flag] : []), ...args], {
       calendar: localCalendar(clock, 'Asia/Shanghai'),
       terminal,
       width: output.columns,
@@ -216,6 +216,44 @@ test('interactive home, day details, paging, public summary and terminal restora
     assert.ok(rows.length <= 16 && rows.every((row) => columns(row.trimEnd()) <= 40))
   }
   restored()
+})
+
+test('a bare command opens the home page, with or without a chosen file', async () => {
+  for (const args of [[], ['--no-color'], ['--file', 'annual', '--no-motion']]) {
+    const { input, output, results, run } = setup('')
+    const ready = once(output, 'write')
+    const code = run(args)
+    await Promise.race([ready, code])
+    assert.ok(output.frames.length, 'home page did not open')
+    assert.match(latest(output), /今天 3 条 · 本月 8 条[\s\S]*放映年报[\s\S]*导演模式/)
+    input.key('q')
+    assert.equal(await code, 0)
+    assert.equal(results.out, '')
+    assert.deepEqual(input.modes, [true, false])
+  }
+})
+
+test('explicit scopes, views and plain text still print and return', async () => {
+  for (const args of [['--today'], ['2026'], ['--year'], ['--all'], ['--ai'], ['--top', '5'], ['--plain']]) {
+    const { output, results, run } = setup('')
+    assert.equal(await run(args), 0)
+    assert.notEqual(results.out, '')
+    assert.deepEqual(output.frames, [])
+  }
+})
+
+test('a bare command keeps the styled overview when the home page cannot open', async () => {
+  for (const reason of ['stdin', 'short', 'narrow']) {
+    const { input, output, results, run } = setup('')
+    input.isTTY = reason !== 'stdin'
+    if (reason === 'short') output.rows = 15
+    if (reason === 'narrow') output.columns = 39
+    assert.equal(await run(), 0)
+    assert.equal(/\x1b\[/.test(results.out), !process.env.NO_COLOR)
+    assert.match(stripVTControlCharacters(results.out), /今天[\s\S]*git +█+/)
+    assert.deepEqual(output.frames, [])
+    assert.deepEqual(input.modes, [])
+  }
 })
 
 test('film guesses, AI branch, return to same shot and no repeat on rewind', async () => {
