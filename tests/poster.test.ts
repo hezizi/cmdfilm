@@ -62,6 +62,69 @@ test('public PNG contains only aggregate data and valid RGB scanlines', async ()
   assert.equal(offset, image.length)
 })
 
+test('days carry only a relative level, and one extreme day does not hide the others', async () => {
+  const day = (date: string, count: number) =>
+    Array.from({ length: count }, (_, i) => `: ${Date.parse(date + 'T02:00:00Z') / 1000 + i}:0;git`)
+  const build = async (year: number, rows: string[]) =>
+    posterData(
+      await aggregate(rows, year, localCalendar(new Date('2027-01-01'), 'Asia/Shanghai'))
+    )!
+  const poster = await build(2026, [
+    ...day('2026-01-01', 1),
+    ...day('2026-01-02', 5),
+    ...day('2026-01-03', 9),
+    ...day('2026-12-31', 900)
+  ])
+  assert.deepEqual(poster.levels.slice(0, 4), [1, 2, 3, 0])
+  assert.equal(poster.levels.at(-1), 4)
+  assert.equal(poster.levels.length, 365)
+  assert.equal(poster.busiest, 900)
+  assert.equal(poster.weekend, 1)
+  // Leap years, and the widest calendar of 54 weeks, still fit the canvas.
+  for (const year of [2012, 2024]) {
+    const leap = await build(year, [...day(year + '-01-01', 3), ...day(year + '-12-31', 1234567 % 4000)])
+    assert.equal(leap.levels.length, 366)
+    assert.ok(renderPoster(leap).length > 1000)
+  }
+  const image = renderPoster(poster).toString('base64')
+  const shifted = { ...poster, hours: poster.hours.toReversed() }
+  const quiet = { ...poster, levels: poster.levels.map(() => 0) }
+  const flat = { ...poster, months: poster.months.map(() => 1) }
+  const honoured = { ...poster, badges: poster.badges.map((b) => !b) }
+  const lazy = { ...poster, weekdays: [1, 0, 0, 0, 0, 0, 0] }
+  for (const other of [shifted, quiet, flat, honoured, lazy])
+    assert.notEqual(renderPoster(other).toString('base64'), image)
+})
+
+test('badges light up exactly at their documented thresholds', async () => {
+  // One command a day at the given hour, from January 1st.
+  const year = async (days: number, hour: number, cmd = 'git') =>
+    posterData(
+      await aggregate(
+        Array.from(
+          { length: days },
+          (_, i) => `: ${(Date.UTC(2026, 0, i + 1) - 8 * 3600000) / 1000 + hour * 3600}:0;${cmd}`
+        ),
+        2026,
+        localCalendar(new Date('2027-01-01'), 'Asia/Shanghai')
+      )
+    )!.badges
+  const [thousand, hundred, run, months, ai, night, dawn, weekend] = [0, 1, 2, 3, 4, 5, 6, 7]
+  assert.equal((await year(13, 12))[run!], false)
+  assert.equal((await year(14, 12))[run!], true)
+  assert.equal((await year(99, 12))[hundred!], false)
+  assert.equal((await year(100, 12))[hundred!], true)
+  assert.equal((await year(29, 12, 'codex'))[ai!], false)
+  assert.equal((await year(30, 12, 'codex'))[ai!], true)
+  const full = await year(365, 23)
+  assert.deepEqual([full[months!], full[night!], full[dawn!]], [true, true, false])
+  // Weekends hold two sevenths of an even year.
+  assert.equal(full[weekend!], true)
+  assert.equal(full[thousand!], false)
+  assert.equal((await year(20, 5))[dawn!], true)
+  assert.equal((await year(20, 5))[night!], false)
+})
+
 test('every yearly keyword has its own printable title beside the install command', async () => {
   const poster = posterData(
     await aggregate(
