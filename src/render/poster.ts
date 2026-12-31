@@ -41,8 +41,22 @@ const font: Record<string, number[]> = {
   Z: [31, 1, 2, 4, 8, 16, 31],
   '>': [16, 8, 4, 2, 4, 8, 16],
   '.': [0, 0, 0, 0, 0, 0, 4],
-  '/': [1, 1, 2, 4, 8, 16, 16]
+  '/': [1, 1, 2, 4, 8, 16, 16],
+  // The lowercase letters of the install command. A descender adds an eighth row.
+  '@': [14, 17, 23, 21, 23, 16, 14],
+  c: [0, 0, 15, 16, 16, 16, 15],
+  d: [1, 1, 15, 17, 17, 17, 15],
+  f: [6, 8, 28, 8, 8, 8, 8],
+  i: [4, 0, 12, 4, 4, 4, 14],
+  l: [12, 4, 4, 4, 4, 4, 14],
+  m: [0, 0, 26, 21, 21, 21, 21],
+  n: [0, 0, 30, 17, 17, 17, 17],
+  p: [0, 0, 30, 17, 17, 30, 16, 16],
+  u: [0, 0, 17, 17, 17, 17, 15],
+  x: [0, 0, 17, 10, 4, 10, 17],
+  y: [0, 0, 17, 17, 17, 15, 1, 14]
 }
+export const install = 'npx @yuci/cmdfilm'
 const width = 1080,
   height = 1350
 function chunk(tag: string, body: Buffer) {
@@ -178,8 +192,12 @@ export function renderPoster(data: Poster) {
   ridge([144, 156, 173, 179, 193, 200, 220, 231, 240, 217, 192, 177, 166], night, 224, true)
   text('> CMDFILM', 22, 20, 2, mint)
   text(data.year, 20, 49, 7)
-  text('TERMINAL REPLAY', 249, 24, 1)
+  const right = (str: string, y: number, size: number, color = paper) =>
+    text(str, 338 - (str.length * 6 - 1) * size, y, size, color)
+  right('TERMINAL REPLAY', 18, 1)
+  right(install, 29, 1, mint)
   text('COMMANDS', 22, 237, 2, orange)
+  right(data.word, 237, 2, mint)
   const value = String(data.total)
   const scale = Math.min(9, Math.floor(296 / (value.length * 6 - 1)))
   text(value, 22, 262, scale)

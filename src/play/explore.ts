@@ -234,7 +234,8 @@ export function explorer(
                 filename,
                 '1080 × 1350  ·  PNG',
                 '',
-                '命令量、活跃日、最长连续、AI 天数',
+                '年度关键词、命令量、活跃日',
+                '最长连续、AI 天数',
                 '保存到当前目录，不覆盖已有文件。'
               ]
             : [ink(save.message, save.ok ? jade : coral, color)],

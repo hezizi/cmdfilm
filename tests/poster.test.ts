@@ -5,8 +5,8 @@ import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { crc32, inflateSync } from 'node:zlib'
-import { posterData } from '../src/report/poster.ts'
-import { renderPoster } from '../src/render/poster.ts'
+import { posterData, posterWords } from '../src/report/poster.ts'
+import { install, renderPoster } from '../src/render/poster.ts'
 import { aggregate } from '../src/stats/aggregate.ts'
 import { localCalendar } from '../src/stats/calendar.ts'
 import { cli } from './harness.ts'
@@ -24,6 +24,7 @@ test('public PNG contains only aggregate data and valid RGB scanlines', async ()
   const poster = await data('/PRIVATE_PATH/PRIVATE_COMMAND --token PRIVATE_SECRET')
   assert.deepEqual(poster, {
     year: '2026',
+    word: 'FOOTPRINTS',
     total: 2,
     active: 2,
     run: 2,
@@ -52,6 +53,24 @@ test('public PNG contains only aggregate data and valid RGB scanlines', async ()
     offset += size + 12
   }
   assert.equal(offset, image.length)
+})
+
+test('every yearly keyword has its own printable title beside the install command', async () => {
+  const poster = posterData(
+    await aggregate(
+      Array.from({ length: 6 }, (_, i) => `: ${1767283200 + i * 86400}:0;git`),
+      2026,
+      localCalendar(clock, 'Asia/Shanghai')
+    )
+  )!
+  // 00:00 in Shanghai.
+  assert.equal(poster.word, 'NIGHT OWL')
+  const words = Object.values(posterWords)
+  const images = words.map((word) => renderPoster({ ...poster, word }).toString('base64'))
+  assert.equal(new Set(images).size, words.length)
+  // Drawn at double size to the right of the COMMANDS heading.
+  for (const word of words) assert.ok(word.length <= 16, word)
+  assert.equal(install, 'npx ' + JSON.parse(readFileSync('package.json', 'utf8')).name)
 })
 
 test('export accepts an explicit PNG only, never overwrites, never echoes paths', async (t) => {
