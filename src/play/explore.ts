@@ -1,4 +1,5 @@
 import { quizGame } from './quiz.ts'
+import { sketchGame } from './sketch.ts'
 import { studio, attractions } from './studio/index.ts'
 import { windowed } from './studio/ui.ts'
 import { dashboard, labels, type Section } from './dashboard.ts'
@@ -76,6 +77,7 @@ export function explorer(
       : ['doctor']
   const dates = calendar(stats, year, color)
   const game = quizGame(data)
+  const sketch = sketchGame(stats.hours, color, !query.noMotion)
   const activities = studio(data, reel, color, project)
   let activity: number | undefined
   let bonus = false
@@ -94,7 +96,7 @@ export function explorer(
 
   function press(key: string, screen?: Screen, cursor = 0) {
     const enter = key === 'enter' || key === 'return'
-    if (activities.press(key)) return true
+    if (activities.press(key) || sketch.press(key)) return true
     if (bonus) {
       if (enter || key === 'escape' || key === 'e' || key === 'space') bonus = false
       return true
@@ -132,6 +134,7 @@ export function explorer(
         }
         if (key === 'p') {
           game.reset()
+          sketch.reset()
           return false
         }
       }
@@ -185,6 +188,8 @@ export function explorer(
   function page(width: number, height: number): Page | undefined {
     const activityPage = activities.page(width, height)
     if (activityPage) return activityPage
+    const drawing = sketch.page(width, height)
+    if (drawing) return { ...drawing, page: scope }
     if (bonus && profile)
       return {
         label: '✦  片尾彩蛋',
@@ -324,7 +329,10 @@ export function explorer(
   return {
     press,
     page,
-    arrive: game.arrive,
+    arrive(id: string) {
+      sketch.arrive(id)
+      game.arrive(id)
+    },
     score: game.score,
     sharing: () => mode === 'share' || !!save
   }

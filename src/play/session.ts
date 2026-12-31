@@ -117,6 +117,7 @@ export function runPlayback(
         if (page) {
           auto = false
           output.write(drawPage(page, output.columns, output.rows, color))
+          if (page.animating && !closed) timer = setTimeout(draw, 40)
           return
         }
         if (state.index === list.length - 1) auto = false

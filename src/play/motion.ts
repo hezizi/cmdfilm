@@ -124,6 +124,8 @@ export interface Page {
   accent?: number
   centered?: boolean
   progress?: number
+  // Ask for another frame soon. The page keeps its own clock.
+  animating?: boolean
 }
 
 export function drawPage(

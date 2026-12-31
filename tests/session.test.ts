@@ -408,3 +408,23 @@ test('demo arcade can be completed by keyboard without opening a source', async 
   assert.equal(await code, 0)
   assert.equal(results.reads, 0)
 })
+
+test('the film asks for a sketch before the hours, once, and then shows the real curve', async () => {
+  const { input, output, run } = setup('--demo')
+  const ready = once(output, 'write')
+  const code = run(['-p', '--no-motion', '--no-color'])
+  await ready
+  input.key(down.repeat(4))
+  assert.match(latest(output), /先画一笔/)
+  // Digits and shortcuts belong to the sketch while it is open.
+  input.key('1m' + up.repeat(3) + right.repeat(5) + enterKey)
+  assert.match(latest(output), /你以为[\s\S]*实际上[\s\S]*重合/)
+  output.size(40, 16)
+  assert.match(latest(output), /重合/)
+  input.key(enterKey)
+  assert.match(latest(output), /第三章 · 昼夜/)
+  input.key(up + down)
+  assert.match(latest(output), /第三章 · 昼夜/)
+  input.key('q')
+  assert.equal(await code, 0)
+})
