@@ -4,6 +4,9 @@ import { attractions } from './studio/index.ts'
 import { columns, wrap } from '../render/terminal.ts'
 import { histogram, theme, muted, sky, gold, ink, invert, jade, coral } from '../render/visual.ts'
 import { center, monthAxis, skyline, strip } from './scenes.ts'
+import { axis, barSpacing } from './screens.ts'
+import { clamp, pictureHeight } from '../render/viewport.ts'
+import { wordmark } from '../render/wordmark.ts'
 
 export type Section = 'film' | 'calendar' | 'focus' | 'top' | 'ai' | 'share' | 'doctor'
 export const labels: Record<Section, string> = {
@@ -26,9 +29,11 @@ const hints: Record<Section, string> = {
   doctor: '历史文件的来源与时间戳。'
 }
 
-function preview(id: Section, p: Portrait, data: Summary, color: boolean, large: boolean, f: number) {
+function preview(id: Section, p: Portrait, data: Summary, color: boolean, large: boolean, f: number, room: number) {
   const day = p.days[p.busiest]!
   const { ai, quality, stats } = data
+  const months = p.months.map((count, i) => ({ label: String(i + 1).padStart(2, '0'), count }))
+  const spacing = Math.min(5, barSpacing(room + 1, 12))
   switch (id) {
     case 'calendar':
       // The large page already draws every month across its full width.
@@ -42,8 +47,8 @@ function preview(id: Section, p: Portrait, data: Summary, color: boolean, large:
       }
       return [
         ink('月度命令量', sky, color),
-        ...histogram(p.months, 5, 3, color, sky),
-        ink('01       04       07       10    12', muted, color)
+        ...histogram(p.months, 5, spacing, color, sky),
+        ink(axis(months, spacing), muted, color)
       ]
     case 'top':
       return [
@@ -91,11 +96,11 @@ function preview(id: Section, p: Portrait, data: Summary, color: boolean, large:
       ]
     case 'film':
       return large
-        ? [ink('✦  ' + p.word, gold, color), '', ...wrap(p.reason, 35, true)]
+        ? [ink('✦  ' + p.word, gold, color), '', ...wrap(p.reason, room, true)]
         : [
-            ...skyline(p.months, 35, 5, color, f),
-            monthAxis(35, color),
-            center(ink('✦   ' + p.word + '   ✦', gold, color), 35)
+            ...skyline(p.months, room, 5, color, f),
+            monthAxis(room, color),
+            center(ink('✦   ' + p.word + '   ✦', gold, color), room)
           ]
   }
 }
@@ -142,8 +147,9 @@ export function dashboard(
   const { stats, range } = data
   const triptych = width >= 76
   const roomy = width >= 47
-  const span = !triptych && width >= 59 ? 22 : 18
-  const narrow = roomy ? 17 : 16
+  const span = triptych ? clamp(Math.round(width * 0.22), 18, 30) : width >= 59 ? 22 : 18
+  const narrow = triptych ? clamp(Math.round(width * 0.2), 17, 26) : roomy ? 17 : 16
+  const room = triptych ? width - span - narrow - 6 : Math.min(48, width)
   // Icons keep their own color. Only the current entry is filled across the row.
   const entry = (
     active: boolean,
@@ -171,9 +177,16 @@ export function dashboard(
     return [...lines, '', ...list]
   }
 
-  const large = triptych && height >= 24
+  // Fill the page from the top down: title, then the ridge, then a preview.
+  const base = triptych ? 11 : 12
+  const title = wordmark(width, height - base - 1, color, f)
+  if (title.length) title.push('')
+  let spare = height - base - title.length
+  const showPreview = !triptych && spare >= 8
+  if (showPreview) spare -= 8
+  const large = spare >= 7
   // Every row is padded to this width, so previews cannot shift the page.
-  const block = large ? width : triptych ? 76 : Math.min(58, width)
+  const block = width
   const totals = [p.total + ' 条命令', p.days.length + ' 天活跃', '最长连续 ' + p.run + ' 天']
   const summary = totals.slice(0, roomy ? 3 : 2).join(' · ')
   const today =
@@ -196,7 +209,7 @@ export function dashboard(
   const section = menu[selected]!
   const extra = (
     activity === undefined
-      ? preview(section, p, data, color, large, f)
+      ? preview(section, p, data, color, large, f, room)
       : trailer(activity, data, color)
   ).slice(0, 7)
   const divider = ink('│', muted, color)
@@ -205,16 +218,14 @@ export function dashboard(
     return triptych ? pair + ' ' + divider + ' ' + (extra[i] ?? '') : pair
   })
 
-  const header: string[] = []
+  const header = title.map((r) => center(r, block))
   if (large) {
-    const art = skyline(p.months, block, Math.min(18, height - 13), color, f)
+    const art = skyline(p.months, block, pictureHeight(block, 9, spare - (spare >= 13 ? 4 : 2)), color, f)
     header.push(...art, monthAxis(block, color), '')
   }
   header.push(...metrics)
   if (height >= 12) header.push('')
-  if (!triptych && height >= 20) header.push(...Array.from({ length: 7 }, (_, i) => extra[i] ?? ''), '')
-  else if (!triptych && height >= 18)
-    header.push(...skyline(p.months, block, height - 14, color, f), monthAxis(block, color), '')
+  if (showPreview) header.push(...Array.from({ length: 7 }, (_, i) => extra[i] ?? ''), '')
   const hint = game?.tagline ?? hints[section]
   const detail = height >= 12 ? ['', ink(hint, game?.tone ?? theme(section)[1], color)] : []
   return [...header, ...rows, ...detail].map((r) => fill(r, block))
