@@ -72,7 +72,9 @@ function reveal(lines: string[], fraction: number, accent: number, color: boolea
 }
 
 function cover(title: string, color: boolean, width: number, height: number, p?: Portrait): Screen {
-  const rows = numerals(title.slice(-4), gold, color)
+  // The large year needs a wide window beside the ridge, or a tall one above it.
+  const large = width >= 68 || (width < 56 && height >= 14)
+  const rows = numerals(title.slice(-4), gold, color, large ? width : 24)
   return {
     id: 'cover',
     title,
@@ -219,18 +221,17 @@ export function layoutScreens(
       }
       if (
         p.spotlight !== undefined &&
-        String(p.spotlight).length * 5 - 2 <= width &&
+        String(p.spotlight).length * 4 - 1 <= width &&
         final.length + 5 <= height
       ) {
         const total = p.spotlight
         append(
           (f) => {
             const value = Math.floor(total * (1 - Math.pow(1 - f, 3)))
-            const rows = numerals(String(value), accent, color)
-            const pad = ' '.repeat((String(total).length - String(value).length) * 5)
+            const rows = numerals(String(value), accent, color, width, String(total).length)
             if (final.length + 6 <= height) rows.push('')
             return [
-              ...rows.map((r) => pad + r),
+              ...rows,
               ...final.map((line) => (f < 1 ? ' '.repeat(columns(line)) : line))
             ]
           },

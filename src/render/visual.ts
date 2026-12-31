@@ -51,22 +51,46 @@ export function histogram(
   )
 }
 
+// Drawn on a 3 × 5 grid of square dots.
 const digits = [
   '███/█ █/█ █/█ █/███',
   ' █ /██ / █ / █ /███',
   '███/  █/███/█  /███',
-  '███/  █/ ██/  █/███',
+  '███/  █/███/  █/███',
   '█ █/█ █/███/  █/  █',
   '███/█  /███/  █/███',
   '███/█  /███/█ █/███',
-  '███/  █/  █/ █ / █ ',
+  '███/  █/  █/  █/  █',
   '███/█ █/███/█ █/███',
   '███/█ █/███/  █/███'
 ]
 
-export function numerals(value: string, tone: number, color: boolean) {
-  const glyphs = [...value].map((d) => digits[Number(d)]!.split('/'))
-  return Array.from({ length: 5 }, (_, i) => ink(glyphs.map((g) => g[i]).join('  '), tone, color))
+// A terminal cell is about twice as tall as it is wide. A dot is therefore two
+// columns wide, or half a row tall when the large size does not fit.
+export function numerals(
+  value: string,
+  tone: number,
+  color: boolean,
+  width: number,
+  // Reserve room for the final number, so a running count stays in place.
+  length = value.length
+) {
+  const glyphs = [...value.padStart(length)].map((d) =>
+    (d === ' ' ? '   /   /   /   /   ' : digits[Number(d)]!).split('/')
+  )
+  if (length * 8 - 2 <= width)
+    return Array.from({ length: 5 }, (_, i) =>
+      ink(glyphs.map((g) => g[i]!.replace(/./gu, '$&$&')).join('  '), tone, color)
+    )
+  return [0, 2, 4].map((i) =>
+    ink(
+      glyphs
+        .map((g) => [...g[i]!].map((dot, x) => ' ▀▄█'[+(dot !== ' ') + 2 * +((g[i + 1]?.[x] ?? ' ') !== ' ')]).join(''))
+        .join(' '),
+      tone,
+      color
+    )
+  )
 }
 
 // Without color, the caller has to mark the text some other way.

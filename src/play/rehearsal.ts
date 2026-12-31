@@ -48,7 +48,9 @@ export function rehearsal(
   ]
   const big = height >= 18
   const airy = height >= 14
-  const digits = big ? numerals(String(count), gold, color) : []
+  const digits = big
+    ? numerals(String(count), gold, color, w, String(beats.length).length)
+    : []
 
   const tally = new Map<string, number>()
   for (const { name } of beats) if (name) tally.set(name, (tally.get(name) ?? 0) + 1)
@@ -67,7 +69,7 @@ export function rehearsal(
     wall.at(-1)!.push({ name, index })
     used += size
   }
-  const fixed = 2 + ending.length + (airy ? 2 : 0) + (big ? 6 : 0)
+  const fixed = 2 + ending.length + (airy ? 2 : 0) + (big ? digits.length + 1 : 0)
   const depth = Math.max(1, Math.min(wall.length, 8, height - fixed))
   const current = wall.findLastIndex((row) => row[0]!.index < count)
   const top = Math.max(0, current - depth + 1)
