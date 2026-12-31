@@ -2,6 +2,7 @@ import type { Portrait } from '../report/portrait.ts'
 import { columns, wrap } from '../render/terminal.ts'
 import { coral, gold, ink, iris, jade, muted, sky } from '../render/visual.ts'
 import { pad } from '../stats/calendar.ts'
+import { clamp, pictureHeight, stage } from '../render/viewport.ts'
 
 export function center(text: string, width: number) {
   return ' '.repeat(Math.max(0, Math.floor((width - columns(text)) / 2))) + text
@@ -30,7 +31,7 @@ export function titleCard(
   const tag = 'Every command tells a story.'
   if (width >= 56) {
     const side = Math.max(...year.map(columns)) >= 30 ? 35 : 27
-    const art = landscape(p, width - side, Math.min(12, height - 3), color, f)
+    const art = landscape(p, width - side, pictureHeight(width - side, 12, height - 3), color, f)
     const left = [...year, '', ink('> CMDFILM_', jade, color)]
     const top = Math.floor((art.length - left.length) / 2)
     return [
@@ -46,7 +47,7 @@ export function titleCard(
   return [
     ...year,
     '',
-    ...landscape(p, width, Math.min(8, height - year.length - 3), color, f),
+    ...landscape(p, width, pictureHeight(width, 8, height - year.length - 3), color, f),
     label,
     ink(tag, muted, color)
   ]
@@ -54,7 +55,7 @@ export function titleCard(
 
 export function rewind(p: Portrait, i: number, width: number, color: boolean) {
   const d = p.days[i]!
-  const w = Math.min(54, width - 4)
+  const w = stage(width - 4, 54)
   const x = Math.round((i / Math.max(1, p.days.length - 1)) * (w - 1))
   const track = Array.from({ length: w }, (_, k) =>
     k === x ? ink('◆', gold, color) : ink(k < x ? '━' : '─', k < x ? sky : muted, color)
@@ -84,7 +85,7 @@ export function duel(
   const { left, right, joint } = p.pairs[pairIndex]!
   const a = left.counts[month]!,
     b = right.counts[month]!
-  const half = Math.floor((Math.min(width, 61) - 3) / 2)
+  const half = Math.floor((stage(width, 61) - 3) / 2)
   const heading = (l: string, r: string) =>
     ' '.repeat(half - columns(l)) + l + ink(' │ ', muted, color) + r
   const bar = (count: number, tone: number, left: boolean) => {
@@ -126,7 +127,7 @@ export function credits(
   f: number,
   score?: string
 ) {
-  const w = Math.min(width, 52)
+  const w = stage(width, 52, 0.7)
   const roles = [
     ['命令', p.total + ' 条'],
     ['活跃', p.days.length + ' 天'],
@@ -147,7 +148,7 @@ export function credits(
   const footer = ink(p.current ? 'TO BE CONTINUED.' : 'FIN.', jade, color)
   const story = wrap(p.reason, w)
   const extra = height - rows.length - story.length - 2
-  const art = extra >= 5 ? landscape(p, w, Math.min(extra, 9), color, f) : []
+  const art = extra >= 5 ? landscape(p, w, pictureHeight(w, 9, extra), color, f) : []
   const content = [
     ...art,
     center(header, w),
@@ -164,10 +165,10 @@ export function credits(
 }
 
 export function keywordCard(p: Portrait, width: number, height: number, color: boolean, f: number) {
-  const w = Math.min(56, width)
+  const w = stage(width, 56, 0.85)
   const lines = wrap(p.reason, w)
   return [
-    ...landscape(p, w, Math.min(11, height - lines.length - 3), color, f),
+    ...landscape(p, w, pictureHeight(w, 11, height - lines.length - 3), color, f),
     '',
     center(ink('✦   ' + p.word + '   ✦', gold, color), w),
     ...lines.map((l) => center(l, w))
@@ -211,6 +212,20 @@ export function egg(p: Portrait, width: number, color: boolean) {
   ]
 }
 
+// Twelve months after a name. Both the gaps and the bars absorb extra width.
+function monthColumns(width: number) {
+  const step = width < 52 ? 2 : clamp(Math.floor((stage(width, 52) - 14) / 12), 3, 10)
+  const size = Math.max(2, step - 2)
+  const place = (text: string) => ' '.repeat(size - Math.ceil((size + text.length) / 2) + (size === 2 && text.length === 1 ? 1 : 0)) + text
+  return {
+    offset: width < 52 ? 12 : 14,
+    gap: ' '.repeat(step - size),
+    label: (text: string) => place(text).padEnd(size),
+    bar: (char: string) => (size === 2 ? ' ' + char : char.repeat(size)),
+    empty: ' '.repeat(size)
+  }
+}
+
 export function constellation(
   p: Portrait,
   width: number,
@@ -218,11 +233,10 @@ export function constellation(
   color: boolean,
   f: number
 ) {
-  const gap = width >= 52 ? ' ' : ''
-  const offset = width >= 52 ? 14 : 12
+  const { gap, offset, label, bar, empty } = monthColumns(width)
   const lines = [
     ink(
-      ' '.repeat(offset) + Array.from({ length: 12 }, (_, i) => pad(i + 1)).join(gap),
+      ' '.repeat(offset) + Array.from({ length: 12 }, (_, i) => label(pad(i + 1))).join(gap),
       muted,
       color
     )
@@ -234,10 +248,10 @@ export function constellation(
     const tone = [jade, sky, coral, iris, gold][i % 5]!
     const cells = t.days.map((n, m) =>
       m >= Math.ceil(f * 12)
-        ? '  '
+        ? empty
         : n === 0
-          ? ink(' ·', muted, color)
-          : ink(' ' + '▂▄▆█'[Math.ceil((4 * n) / max) - 1]!, tone, color)
+          ? ink(label('·'), muted, color)
+          : ink(bar('▂▄▆█'[Math.ceil((4 * n) / max) - 1]!), tone, color)
     )
     lines.push(ink(t.name.padEnd(offset), tone, color) + cells.join(gap))
   }
@@ -257,37 +271,42 @@ export function constellation(
 
 // The old lead dims month by month while its successor lights up.
 export function recast(p: Portrait, width: number, height: number, color: boolean, f: number) {
-  const gap = width >= 52 ? ' ' : ''
-  const offset = width >= 52 ? 14 : 12
+  const { gap, offset, label, bar, empty } = monthColumns(width)
   const shown = Math.ceil(f * 12)
   const done = f >= 1
-  const w = offset + 24 + gap.length * 11
-  const months = Array.from({ length: 12 }, (_, i) => pad(i + 1)).join(gap)
-  const blank = p.handovers.length * 5 + 1 <= height ? [''] : []
+  const months = Array.from({ length: 12 }, (_, i) => label(pad(i + 1))).join(gap)
+  const w = offset + months.length
+  const pairs = p.handovers.length
+  // Taller windows get taller bars. Titles and facts take two rows per pair.
+  const tall = clamp(Math.floor((height - 1 - pairs * 3) / (pairs * 2)), 1, 5)
+  const blank = 1 + pairs * (3 + tall * 2) <= height ? [''] : []
   const scenes = p.handovers.flatMap(({ from, to, month }) => {
     const max = Math.max(...from.months, ...to.months)
-    const row = (t: typeof from, lit: (m: number) => boolean, tone: number) => {
-      const cells = t.months.map((n, m) =>
-        m >= shown
-          ? '  '
-          : ink(' ' + (n ? '▁▂▃▄▅▆▇█'[Math.ceil((8 * n) / max) - 1]! : '·'), n && lit(m) ? tone : muted, color)
-      )
-      return ink(t.name.padEnd(offset), lit(shown - 1) ? tone : muted, color) + cells.join(gap)
-    }
+    const rows = (t: typeof from, lit: (m: number) => boolean, tone: number) =>
+      Array.from({ length: tall }, (_, y) => {
+        const base = y === tall - 1
+        const cells = t.months.map((n, m) => {
+          if (m >= shown) return empty
+          const units = Math.ceil((n / max) * tall * 8) - (tall - 1 - y) * 8
+          if (units <= 0) return base ? ink(label('·'), muted, color) : empty
+          return ink(bar('▁▂▃▄▅▆▇█'[Math.min(8, units) - 1]!), lit(m) ? tone : muted, color)
+        })
+        const name = (base ? t.name : '').padEnd(offset)
+        return ink(name, lit(shown - 1) ? tone : muted, color) + cells.join(gap)
+      })
     const title = `${month + 1} 月换角：${from.name} → ${to.name}`
     const facts =
       `${month} 月 ${from.months[month - 1]}:${to.months[month - 1]}` +
       ` → ${month + 1} 月 ${from.months[month]}:${to.months[month]}`
     return [
       done ? ink(title, gold, color) : '',
-      row(from, (m) => m < month, sky),
-      row(to, (m) => m >= month, gold),
+      ...rows(from, (m) => m < month, sky),
+      ...rows(to, (m) => m >= month, gold),
       done ? ink(' '.repeat(offset) + facts, muted, color) : '',
       ...blank
     ]
   })
-  const rows = [ink(' '.repeat(offset) + months, muted, color), ...scenes]
-  return rows.map((r) => r + ' '.repeat(Math.max(0, w - columns(r))))
+  return [ink(' '.repeat(offset) + months, muted, color), ...scenes].map((r) => r + ' '.repeat(Math.max(0, w - columns(r))))
 }
 
 // The home page landscape. Its ridge is the monthly volume, from January on the left.

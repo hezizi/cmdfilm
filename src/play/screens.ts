@@ -22,6 +22,7 @@ import {
   center
 } from './scenes.ts'
 import { rehearsal, runtime } from './rehearsal.ts'
+import { stage, viewport } from '../render/viewport.ts'
 import type { Portrait } from '../report/portrait.ts'
 import { histogram, numerals, theme, muted } from '../render/visual.ts'
 
@@ -45,11 +46,17 @@ export interface Screen {
   plot?: { size: number; peak: number }
 }
 
+// Bars widen with the window, up to a width that still reads as a column.
+export const barSpacing = (width: number, count: number) =>
+  Math.min(count > 12 ? 6 : 10, Math.floor(width / count))
+// Centre two-digit labels and the pointer under a wide bar.
+export const inset = (spacing: number) => Math.max(0, Math.floor((spacing - 3) / 2))
+
 export function axis(bars: Bar[], spacing: number) {
   const stride = spacing === 1 ? 6 : spacing === 2 ? 3 : 1
-  return bars
+  return (' '.repeat(inset(spacing)) + bars
     .map((bar, i) => (i % stride === 0 ? bar.label.slice(0, 2).padEnd(spacing * stride) : ''))
-    .join('')
+    .join(''))
     .trimEnd()
 }
 
@@ -97,8 +104,7 @@ export function layoutScreens(
   rows: number,
   color: boolean
 ): Screen[] {
-  const width = Math.min(88, cols - 4)
-  const height = rows - 6
+  const { width, height } = viewport(cols, rows)
   const profile = report.portrait
   const result = [cover(report.title, color, width, height, profile)]
   for (const [index, { id, title, panels }] of (report.film ?? report.chapters).entries()) {
@@ -163,12 +169,12 @@ export function layoutScreens(
         const bars = p.bars
         const values = bars.map((b) => b.count)
         const peak = values.indexOf(Math.max(...values))
-        const spacing = Math.min(4, Math.floor(width / bars.length))
-        const chartHeight = Math.min(8, height - 4)
+        const spacing = barSpacing(width, bars.length)
+        const chartHeight = Math.min(Math.max(8, Math.round(height * 0.6)), height - 4)
         append(
           (fraction, cursor = peak) => {
             const current = bars[cursor]!
-            const pointer = ' '.repeat(cursor * spacing) + ink('▲', gold, color)
+            const pointer = ' '.repeat(cursor * spacing + inset(spacing)) + ink('▲', gold, color)
             return [
               ink('◆  ' + p.lines[0], accent, color),
               ...histogram(values, chartHeight, spacing, color, accent, cursor, fraction),
@@ -184,7 +190,9 @@ export function layoutScreens(
         continue
       }
 
-      const render = (f: number) => panelRows(p, width, color, f, accent)
+      const compact = panelRows(p, width, color, 1, accent).length
+      const airy = !!p.bars?.length && compact + p.bars.length + 1 <= height * 0.7
+      const render = (f: number) => panelRows(p, width, color, f, accent, airy)
       const final = render(1)
       if (
         profile &&
@@ -192,7 +200,7 @@ export function layoutScreens(
         panel === 0 &&
         final.length + 5 <= height
       ) {
-        const w = Math.min(58, width)
+        const w = stage(width, 58)
         const lines = panelRows(p, w, color, 1, accent)
         const edge = strip(w, color)
         if (lines.length + 5 <= height) {

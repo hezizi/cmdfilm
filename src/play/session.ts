@@ -8,6 +8,7 @@ import { explorer } from './explore.ts'
 import { layoutScreens, relocate, type Screen } from './screens.ts'
 import { initial, navigate, type State } from './navigation.ts'
 import { drawPage, frame } from './motion.ts'
+import { viewport } from '../render/viewport.ts'
 
 export interface Terminal {
   input: EventEmitter & {
@@ -111,9 +112,8 @@ export function runPlayback(
       if (closed) return
       clearTimeout(timer)
       try {
-        const page = projection
-          ? undefined
-          : explore.page(Math.min(88, output.columns - 4), output.rows - 6)
+        const { width, height } = viewport(output.columns, output.rows)
+        const page = projection ? undefined : explore.page(width, height)
         if (page) {
           auto = false
           output.write(drawPage(page, output.columns, output.rows, color))

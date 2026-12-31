@@ -1,5 +1,6 @@
 import { columns, wrap } from '../render/terminal.ts'
 import { coral, gold, ink, iris, jade, muted, numerals, sky } from '../render/visual.ts'
+import { stage } from '../render/viewport.ts'
 import type { Take } from '../report/take.ts'
 
 const tones = [jade, sky, coral, iris]
@@ -36,7 +37,7 @@ export function rehearsal(
   note = ''
 ) {
   const { beats } = take
-  const w = Math.min(64, width)
+  const w = stage(width, 64, 0.85)
   const clock = Math.min(1, f / curtain)
   const count = beats.filter((b) => b.at <= clock).length
   const done = f >= 1
@@ -70,10 +71,10 @@ export function rehearsal(
     used += size
   }
   const fixed = 2 + ending.length + (airy ? 2 : 0) + (big ? digits.length + 1 : 0)
-  const depth = Math.max(1, Math.min(wall.length, 8, height - fixed))
+  const depth = Math.max(1, Math.min(wall.length, 14, height - fixed))
   const current = wall.findLastIndex((row) => row[0]!.index < count)
   const top = Math.max(0, current - depth + 1)
-  const stage = Array.from({ length: depth }, (_, i) =>
+  const board = Array.from({ length: depth }, (_, i) =>
     (wall[top + i] ?? [])
       .filter((t) => t.index < count)
       .map((t) => ink(t.name ?? '·', !done && t.index === count - 1 ? gold : tone(t.name), color))
@@ -103,7 +104,7 @@ export function rehearsal(
     pulse,
     ...gap,
     ...(big ? [...digits, ''] : []),
-    ...stage,
+    ...board,
     ...gap,
     ...foot
   ]

@@ -3,6 +3,7 @@ import { dayNumber, dayString, weekdayIndex } from '../stats/calendar.ts'
 import { gold, ink, jade, panelRows } from '../render/terminal.ts'
 import { sky, iris, muted, theme } from '../render/visual.ts'
 import type { Page } from './motion.ts'
+import { clamp } from '../render/viewport.ts'
 
 export function calendar(stats: Stats, year: string, color: boolean) {
   const days = new Map(stats.days.map((d) => [dayNumber(d.date), d]))
@@ -72,20 +73,23 @@ export function calendar(stats: Stats, year: string, color: boolean) {
     const month = date.slice(0, 7)
     const start = dayNumber(month + '-01')
     const offset = weekdayIndex(start)
-    const content = [ink(' 一   二   三   四   五   六   日', sky, color)]
+    const gap = ' '.repeat(clamp(Math.floor((width - 36) / 14), 0, 6))
+    const content = [
+      ink([...'一二三四五六日'].map((c) => ' ' + c + '  ').join(gap), sky, color)
+    ]
     for (let row = start - offset; row <= last && dayString(row) <= month + '-31'; row += 7) {
       let line = ''
       for (let n = row; n < row + 7; n++) {
         const d = dayString(n)
         const num = d.slice(-2)
         const level = Math.ceil((4 * (days.get(n)?.count ?? 0)) / peak)
-        line += !d.startsWith(month)
+        line += (n > row ? gap : '') + (!d.startsWith(month)
           ? '     '
           : n === cursor
             ? ink('[' + num + '] ', gold, color)
             : days.has(n)
               ? ink(' ' + num + '▂▄▆█'[level - 1] + ' ', [iris, sky, jade, gold][level - 1]!, color)
-              : ink(' ' + num + '  ', muted, color)
+              : ink(' ' + num + '  ', muted, color))
       }
       content.push(line)
     }

@@ -1,5 +1,6 @@
 import { columns, gold, ink } from '../render/terminal.ts'
 import { theme } from '../render/visual.ts'
+import { viewport } from '../render/viewport.ts'
 import type { State } from './navigation.ts'
 import type { Screen } from './screens.ts'
 
@@ -134,7 +135,7 @@ export function drawPage(
   rows: number,
   color: boolean
 ) {
-  const width = Math.min(88, cols - 4)
+  const { width, height, top } = viewport(cols, rows)
   const left = ' '.repeat(Math.floor((cols - width) / 2))
   const center = (s: string) => ' '.repeat(Math.max(0, Math.floor((width - columns(s)) / 2))) + s
   const header =
@@ -144,7 +145,7 @@ export function drawPage(
     Math.max(0, Math.floor((width - Math.max(...content.map(columns))) / 2))
   )
   const body = content.map((l) => (!centered ? indent + l : center(l)))
-  const before = Math.floor((rows - 6 - body.length) / 2)
+  const before = Math.floor((height - body.length) / 2)
   const filled = Math.round((progress ?? 0) * width)
   const footer =
     progress === undefined
@@ -152,12 +153,12 @@ export function drawPage(
       : ink('━'.repeat(filled), accent, color) + ink('─'.repeat(width - filled), 240, color)
   const shortcuts = columns(prompt) > width ? prompt.replaceAll('  ', ' ') : prompt
   const lines = [
-    '',
+    ...Array<string>(top).fill(''),
     header,
     line,
     ...Array<string>(before).fill(''),
     ...body,
-    ...Array<string>(rows - 6 - body.length - before).fill(''),
+    ...Array<string>(height - body.length - before).fill(''),
     footer,
     center(
       shortcuts.replace(/Space|Enter|Esc|←|→|↑|↓|\[|\]|\b[a-z]\b|\?/g, (key) =>

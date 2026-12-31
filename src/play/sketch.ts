@@ -2,7 +2,7 @@ import { wrap } from '../render/terminal.ts'
 import { gold, histogram, ink, iris, jade, muted } from '../render/visual.ts'
 import { pad } from '../stats/calendar.ts'
 import type { Page } from './motion.ts'
-import { axis } from './screens.ts'
+import { axis, barSpacing, inset } from './screens.ts'
 
 const top = 8
 const duration = 900
@@ -79,20 +79,20 @@ export function sketchGame(hours: number[], color: boolean, motion: boolean) {
 
   function page(width: number, height: number): Page | undefined {
     if (!active()) return
-    const spacing = Math.min(4, Math.floor(width / hours.length))
+    const spacing = barSpacing(width, hours.length)
     const labels = hours.map((count, i) => ({ label: pad(i) + ' 时', count }))
     const scale = ink(axis(labels, spacing), muted, color)
     const gap = height >= 14 ? [''] : []
     const base = { label: '◐  先画一笔', page: '', accent: iris }
     if (phase === 'draw') {
-      const size = Math.min(8, height - 5 - gap.length * 2)
+      const size = Math.min(Math.max(8, Math.round(height * 0.5)), height - 5 - gap.length * 2)
       return {
         ...base,
         content: [
           ink('你以为自己几点最常敲命令？', iris, color),
           ...gap,
           ...histogram(levels(), size, spacing, color, iris, cursor, 1, top),
-          ' '.repeat(cursor * spacing) + ink('▲', gold, color),
+          ' '.repeat(cursor * spacing + inset(spacing)) + ink('▲', gold, color),
           scale,
           ...gap,
           sum(levels())
@@ -116,7 +116,7 @@ export function sketchGame(hours: number[], color: boolean, motion: boolean) {
     const max = Math.max(...mine, ...real)
     const size = Math.max(
       1,
-      Math.min(5, Math.floor((height - 3 - result.length - gap.length * 2) / 2))
+      Math.min(Math.max(5, Math.round(height * 0.25)), Math.floor((height - 3 - result.length - gap.length * 2) / 2))
     )
     return {
       ...base,

@@ -16,6 +16,7 @@ import { buildView } from '../report/views.ts'
 import { gold, ink, jade, panelRows } from '../render/terminal.ts'
 import { calendar } from './calendar.ts'
 import type { Page } from './motion.ts'
+import { stage } from '../render/viewport.ts'
 
 function choices(items: string[], selected: number, color: boolean, size = items.length) {
   return windowed(items, selected, size, (item, i) =>
@@ -37,7 +38,7 @@ function partnerChart(
 ) {
   const bars = modes(tool.modes)
   const info = tool.count + ' 条 · ' + tool.days + ' 天 · ' + percent(tool.count, data.ai.total)
-  const lines = panelRows({ lines: [info], bars }, Math.min(width, 35), color, 1, jade)
+  const lines = panelRows({ lines: [info], bars }, stage(width, 35, 0.6), color, 1, jade)
   if (tool.months.size) {
     const values = Array.from(
       { length: 12 },
@@ -196,7 +197,7 @@ export function explorer(
       return {
         label: '✦  片尾彩蛋',
         page: scope,
-        content: egg(profile, Math.min(50, width), color),
+        content: egg(profile, stage(width, 50, 0.6), color),
         prompt: 'Esc 返回  ·  q 退出'
       }
     if (game.complete())

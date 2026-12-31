@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { parseArgs } from '../src/cli/args.ts'
 import { explorer } from '../src/play/explore.ts'
 import { drawPage, frame } from '../src/play/motion.ts'
+import { viewport } from '../src/render/viewport.ts'
 import { layoutScreens } from '../src/play/screens.ts'
 import { columns } from '../src/render/terminal.ts'
 import { buildAnnualReport } from '../src/report/annual.ts'
@@ -34,7 +35,8 @@ test('leap year, long rankings and tied partners fit the interactive viewport', 
     }
     function press(key: string) {
       ui.press(key)
-      const page = ui.page(Math.min(88, w - 4), h - 6)!
+      const { width, height } = viewport(w, h)
+      const page = ui.page(width, height)!
       check(drawPage(page, w, h, true))
       return page
     }
