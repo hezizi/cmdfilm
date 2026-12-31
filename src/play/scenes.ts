@@ -174,25 +174,39 @@ export function keywordCard(p: Portrait, width: number, height: number, color: b
   ]
 }
 
+function runningTime(total: number) {
+  const hours = Math.floor(total / 3600),
+    minutes = Math.floor(total / 60) % 60,
+    seconds = total % 60
+  return [
+    hours && hours + ' 小时',
+    minutes && minutes + ' 分',
+    seconds && seconds + ' 秒'
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 export function egg(p: Portrait, width: number, color: boolean) {
-  const same = p.first && p.first === p.last && p.total > 1
   const d = p.days[p.busiest]!
-  const message = same
-    ? '首尾两次 ' + p.first + '，中间隔着 ' + (p.total - 2) + ' 条命令。'
-    : p.total === 1
-      ? '这一帧，既是开场，也是片尾。'
-      : `片长   ${Math.floor(p.total / 60)} 分 ${p.total % 60} 秒`
+  const tied = p.highlights.some((h) => h.index === p.busiest && h.title.startsWith('并列'))
+  const [setup, punchline] =
+    p.total === 1
+      ? ['这一年只有一条命令。', '这一帧，既是开场，也是片尾。']
+      : p.first && p.first === p.last
+        ? ['第一条和最后一条都是 ' + p.first, `中间隔着 ${p.total - 2} 条命令`]
+        : ['如果每条命令是 1 秒，这一年就是一部', runningTime(p.total) + '的电影']
   return [
     strip(width, color),
     '',
+    ...wrap(setup, width, true).map((l) => center(l, width)),
+    ...wrap(punchline, width, true).map((l) => center(ink(l, gold, color), width)),
+    '',
     center(
-      ink(same ? '$ ' + p.first + '   ↻   $ ' + p.last : '▶  1 条命令 / 秒', gold, color),
+      ink(`${tied ? '并列最忙' : '最忙的一天'}   ${d.date} · ${d.count} 条`, jade, color),
       width
     ),
     '',
-    ...wrap(message, width).map((l) => center(l, width)),
-    '',
-    center(ink('特别鸣谢   ' + d.date, jade, color), width),
     strip(width, color)
   ]
 }

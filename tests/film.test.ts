@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { demoHistory } from '../src/cli/demo.ts'
+import { egg } from '../src/play/scenes.ts'
 import { layoutScreens, relocate } from '../src/play/screens.ts'
 import { columns } from '../src/render/terminal.ts'
 import { renderText } from '../src/render/text.ts'
@@ -103,4 +104,33 @@ test('the cover, keyword and credits draw the recorded months, not a stock lands
     }
   }
   assert.match(pictures(early, 80, 28)[0]!.lines(1).join('\n'), /01 .*04 .*07 .*10 .*12/)
+})
+
+test('the easter egg explains its running time and names the busiest day', async () => {
+  const at = (day: number, seconds: number, cmd: string) =>
+    ': ' + (Date.UTC(2026, 0, day, 2) / 1000 + seconds) + ':0;' + cmd
+  const text = async (rows: string[]) => {
+    const profile = buildAnnualReport(await aggregate(rows, 2026, calendar)).portrait!
+    for (const w of [36, 90]) {
+      const lines = egg(profile, w, false)
+      assert.ok(lines.length <= 10 && lines.every((l) => columns(l) <= w), lines.join('\n'))
+    }
+    return egg(profile, 36, false).join('\n')
+  }
+  // The last command always differs from the first, so the year becomes a film.
+  const film = (n: number) => [
+    ...Array.from({ length: n - 1 }, (_, i) => at(1, i, 'git')),
+    at(2, 0, 'ls')
+  ]
+  const long = await text(film(3269))
+  assert.match(long, /如果每条命令是 1 秒，这一年就是一部\n +54 分 29 秒的电影/)
+  assert.match(long, /最忙的一天   2026-01-01 · 3268 条/)
+  assert.match(await text(film(5)), / 5 秒的电影/)
+  assert.match(await text(film(7205)), /2 小时 5 秒的电影/)
+  assert.match(await text(film(2)), /并列最忙   2026-01-01 · 1 条/)
+  assert.match(
+    await text([at(1, 0, 'git'), at(1, 5, 'ls'), at(2, 0, 'git')]),
+    /第一条和最后一条都是 git\n +中间隔着 1 条命令/
+  )
+  assert.match(await text([at(1, 0, 'git')]), /这一年只有一条命令。\n +这一帧/)
 })
