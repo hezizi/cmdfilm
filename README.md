@@ -4,7 +4,7 @@
 
 支持 Zsh、Bash、Fish、PowerShell 和 Windows CMD。默认合并多个 Shell 的历史，所有数据只在本机处理。
 
-![在终端里放映虚构年报：落日片头、年度命令量、年度关键词、活动日历，再用导演模式剪掉 git，最后是演职表](https://raw.githubusercontent.com/hezizi/cmdfilm/main/assets/cmdfilm-demo.gif)
+![在终端里放映虚构年报：带 CMDFILM 大字和月度山脊的首页，年度命令量、活动日历、先画再揭晓的 24 小时曲线、转场换角、最忙一天的重演和演职表，最后用导演模式剪掉 git](https://raw.githubusercontent.com/hezizi/cmdfilm/main/assets/cmdfilm-demo.gif)
 
 画面使用虚构数据。运行 `npx @yuci/cmdfilm --demo -p` 可以直接放映，不读取本机历史。
 
