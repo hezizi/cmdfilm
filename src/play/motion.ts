@@ -22,6 +22,16 @@ const cutHelp = [
   '? / Esc 关闭帮助'
 ]
 
+const durations: Record<NonNullable<Screen['effect']>, number> = {
+  roll: 1600,
+  panorama: 1100,
+  reveal: 1000,
+  count: 800,
+  calendar: 720,
+  bars: 480,
+  recast: 2400
+}
+
 export function frame(
   list: Screen[],
   state: State,
@@ -34,18 +44,7 @@ export function frame(
   projected = false
 ) {
   const screen = list[state.index]!
-  const duration =
-    screen.effect === 'roll'
-      ? 1600
-      : screen.effect === 'panorama'
-        ? 1100
-        : screen.effect === 'reveal'
-          ? 1000
-          : screen.effect === 'count'
-            ? 800
-            : screen.effect === 'calendar'
-              ? 720
-              : 480
+  const duration = durations[screen.effect ?? 'bars']
   const progress = state.animating ? Math.min(1, elapsed / duration) : 1
   const [icon, accent] = theme(screen.id)
   const chapter = screen.chapter

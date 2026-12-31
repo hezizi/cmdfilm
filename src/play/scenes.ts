@@ -261,3 +261,38 @@ export function constellation(
     ink('▂▄▆█  少 → 多    ·  无记录', muted, color)
   ]
 }
+
+// The old lead dims month by month while its successor lights up.
+export function recast(p: Portrait, width: number, height: number, color: boolean, f: number) {
+  const gap = width >= 52 ? ' ' : ''
+  const offset = width >= 52 ? 14 : 12
+  const shown = Math.ceil(f * 12)
+  const done = f >= 1
+  const w = offset + 24 + gap.length * 11
+  const months = Array.from({ length: 12 }, (_, i) => pad(i + 1)).join(gap)
+  const blank = p.handovers.length * 5 + 1 <= height ? [''] : []
+  const scenes = p.handovers.flatMap(({ from, to, month }) => {
+    const max = Math.max(...from.months, ...to.months)
+    const row = (t: typeof from, lit: (m: number) => boolean, tone: number) => {
+      const cells = t.months.map((n, m) =>
+        m >= shown
+          ? '  '
+          : ink(' ' + (n ? '▁▂▃▄▅▆▇█'[Math.ceil((8 * n) / max) - 1]! : '·'), n && lit(m) ? tone : muted, color)
+      )
+      return ink(t.name.padEnd(offset), lit(shown - 1) ? tone : muted, color) + cells.join(gap)
+    }
+    const title = `${month + 1} 月换角：${from.name} → ${to.name}`
+    const facts =
+      `${month} 月 ${from.months[month - 1]}:${to.months[month - 1]}` +
+      ` → ${month + 1} 月 ${from.months[month]}:${to.months[month]}`
+    return [
+      done ? ink(title, gold, color) : '',
+      row(from, (m) => m < month, sky),
+      row(to, (m) => m >= month, gold),
+      done ? ink(' '.repeat(offset) + facts, muted, color) : '',
+      ...blank
+    ]
+  })
+  const rows = [ink(' '.repeat(offset) + months, muted, color), ...scenes]
+  return rows.map((r) => r + ' '.repeat(Math.max(0, w - columns(r))))
+}

@@ -16,6 +16,7 @@ import {
   rewind,
   keywordCard,
   duel,
+  recast,
   credits,
   strip,
   center
@@ -32,8 +33,8 @@ export interface Screen {
   offset: number
   page: number
   pages: number
-  effect?: 'calendar' | 'bars' | 'count' | 'reveal' | 'panorama' | 'roll'
-  scene?: 'rewind' | 'duel' | 'credits' | 'keyword' | 'bookend' | 'constellation'
+  effect?: 'calendar' | 'bars' | 'count' | 'reveal' | 'panorama' | 'roll' | 'recast'
+  scene?: 'recast' | 'rewind' | 'duel' | 'credits' | 'keyword' | 'bookend' | 'constellation'
   moments?: number[]
   steps?: number
   variants?: number
@@ -95,7 +96,7 @@ export function layoutScreens(
   const height = rows - 6
   const profile = report.portrait
   const result = [cover(report.title, color, width, height, profile)]
-  for (const [index, { id, title, panels }] of report.chapters.entries()) {
+  for (const [index, { id, title, panels }] of (report.film ?? report.chapters).entries()) {
     const chapter: Screen[] = []
     const [, accent] = theme(id)
     for (const [panel, p] of panels.entries()) {
@@ -131,13 +132,12 @@ export function layoutScreens(
         const note = wrap(p.note ?? '', width).map((s) => ink(s, accent, color))
         const size = length + legend.length + note.length <= height ? length : 8
         for (let offset = 0; offset < length; offset += size) {
-          const suffix =
-            offset + size === length && size + legend.length + note.length <= height ? note : []
+          const lead = offset === 0 && size + legend.length + note.length <= height ? note : []
           append(
             (f) => [
+              ...lead,
               ...map((offset + f * size) / length).slice(offset, offset + size),
-              ...legend,
-              ...suffix
+              ...legend
             ],
             offset,
             'calendar'
@@ -288,6 +288,8 @@ export function layoutScreens(
         extra('constellation', '幕间 · 相伴星图', 'calendar', (f) =>
           constellation(profile, width, height, color, f)
         )
+      if (id === 'transition')
+        extra('recast', title, 'recast', (f) => recast(profile, width, height, color, f))
       if (id === 'cast' && profile.pairs.length)
         extra(
           'duel',
@@ -307,6 +309,10 @@ export function layoutScreens(
 export function relocate(old: Screen, list: Screen[]): number {
   return Math.max(
     0,
-    list.findLastIndex((s) => s.id === old.id && s.panel === old.panel && s.offset <= old.offset)
+    list.findLastIndex(
+      (s) =>
+        s.id === old.id &&
+        (s.panel < old.panel || (s.panel === old.panel && s.offset <= old.offset))
+    )
   )
 }

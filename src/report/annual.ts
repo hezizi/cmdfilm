@@ -3,6 +3,7 @@ import { changes, habit, landmark } from './stories.ts'
 import { percent, type Summary, type Stats } from '../stats/aggregate.ts'
 import { pad, peak } from '../stats/calendar.ts'
 import { interlude } from './ai.ts'
+import { filmCut } from './film.ts'
 import { qualityLine, ranking, type Chapter, type Panel, type Report } from '../render/text.ts'
 
 export const chapter = (id: string, title: string, ...panels: Panel[]): Chapter => ({
@@ -138,5 +139,10 @@ export function buildAnnualReport(data: Summary): Report {
     })
   )
   chapters.at(-1)!.panels.push({ lines: ['年度关键词 · ' + profile.word], note: profile.reason })
-  return { title: `行影 · CmdFilm　${year}`, chapters, portrait: profile }
+  return {
+    title: `行影 · CmdFilm　${year}`,
+    chapters,
+    film: filmCut(chapters, data),
+    portrait: profile
+  }
 }

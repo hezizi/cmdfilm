@@ -32,6 +32,7 @@ export interface Report {
   portrait?: Portrait
   title: string
   chapters: Chapter[]
+  film?: Chapter[]
   empty?: boolean
 }
 

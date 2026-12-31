@@ -1,5 +1,6 @@
 import { percent, type Summary } from '../stats/aggregate.ts'
 import { pad, peak } from '../stats/calendar.ts'
+import { handovers } from './stories.ts'
 
 export function keyword({ stats: s, ai }: Summary) {
   const days = s.days.length
@@ -88,6 +89,7 @@ export function portrait(data: Summary) {
     moments,
     highlights,
     pairs,
+    handovers: handovers(data),
     total: s.total,
     run: s.streak!.count,
     months: s.months,

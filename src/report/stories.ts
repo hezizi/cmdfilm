@@ -2,11 +2,13 @@ import type { Summary, Stats } from '../stats/aggregate.ts'
 import { dayNumber, pad } from '../stats/calendar.ts'
 import type { Panel } from '../render/text.ts'
 
+export type Handover = ReturnType<typeof handovers>[number]
+
 // Compare only consecutive, closed months within the retained date span.
-export function changes({ stats, year, today, from, to }: Summary): Panel[] {
+export function handovers({ stats, year, today, from, to }: Summary) {
   if (!from || !to) return []
   const commands = new Map(stats.rank.map((c) => [c.name, c]))
-  const panels: Panel[] = []
+  const found = []
   for (const [left, right] of [
     ['npm', 'pnpm'],
     ['vim', 'nvim'],
@@ -18,7 +20,7 @@ export function changes({ stats, year, today, from, to }: Summary): Panel[] {
     const a = commands.get(left),
       b = commands.get(right)
     if (!a || !b) continue
-    let prev: { sign: number; text: string } | undefined
+    let previous = 0
     for (let i = 0; i < 12; i++) {
       const month = year + '-' + pad(i + 1)
       const end = new Date(month + '-01T00:00:00Z')
@@ -33,20 +35,35 @@ export function changes({ stats, year, today, from, to }: Summary): Panel[] {
         !sign ||
         x + y < 5
       ) {
-        prev = undefined
+        previous = 0
         continue
       }
-      const leader = x > y ? left : right
-      const text = `${i + 1} 月　${leader} ${Math.max(x, y)} 条 · ${x > y ? right : left} ${Math.min(x, y)} 条`
-      if (prev && prev.sign !== sign) {
-        panels.push({ lines: [prev.text, text], note: `${i + 1} 月，${leader} 的留存记录数反超。` })
+      if (previous && previous !== sign) {
+        const [old, next] = sign > 0 ? [b, a] : [a, b]
+        found.push({
+          from: { name: old.name, months: old.months },
+          to: { name: next.name, months: next.months },
+          // Index of the first month led by the new command.
+          month: i
+        })
         break
       }
-      prev = { sign, text }
+      previous = sign
     }
-    if (panels.length === 2) break
+    if (found.length === 2) break
   }
-  return panels
+  return found
+}
+
+export function changes(data: Summary): Panel[] {
+  return handovers(data).map(({ from, to, month }) => {
+    const line = (i: number, first: typeof from, second: typeof from) =>
+      `${i + 1} 月　${first.name} ${first.months[i]} 条 · ${second.name} ${second.months[i]} 条`
+    return {
+      lines: [line(month - 1, from, to), line(month, to, from)],
+      note: `${month + 1} 月，${to.name} 的留存记录数反超。`
+    }
+  })
 }
 
 // A long run and a return after a gap are different kinds of landmarks.
