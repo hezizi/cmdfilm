@@ -1,3 +1,4 @@
+import type { Portrait } from '../report/portrait.ts'
 import { percent, type Stats, type Summary } from '../stats/aggregate.ts'
 
 export interface Heat {
@@ -26,6 +27,7 @@ export interface Chapter {
   panels: Panel[]
 }
 export interface Report {
+  portrait?: Portrait
   title: string
   chapters: Chapter[]
   empty?: boolean

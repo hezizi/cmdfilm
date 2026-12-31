@@ -1,3 +1,4 @@
+import { keyword } from './portrait.ts'
 import type { Query } from '../cli/args.ts'
 import { interlude } from './ai.ts'
 import { buildShareReport } from './share.ts'
@@ -6,7 +7,12 @@ import type { Summary, Stats } from '../stats/aggregate.ts'
 import { qualityLine, ranking, type Panel, type Report } from '../render/text.ts'
 
 const formats = {
-  zsh: 'Zsh', bash: 'Bash', fish: 'Fish', powershell: 'PowerShell', cmd: 'CMD', plain: '普通历史'
+  zsh: 'Zsh',
+  bash: 'Bash',
+  fish: 'Fish',
+  powershell: 'PowerShell',
+  cmd: 'CMD',
+  plain: '普通历史'
 }
 
 const timestampSetup: Partial<Record<keyof typeof formats, string>> = {
@@ -43,8 +49,9 @@ export function buildView(data: Summary, q: Query): Report {
     return single('行影 · 历史诊断', {
       lines: [
         `只读 · ${quality.sources.length} 份历史`,
-        ...quality.sources.map(({ format, dated, undated, broken }) =>
-          `${formats[format]} · 有时间 ${dated} · 无时间 ${undated} · 跳过 ${broken}`
+        ...quality.sources.map(
+          ({ format, dated, undated, broken }) =>
+            `${formats[format]} · 有时间 ${dated} · 无时间 ${undated} · 跳过 ${broken}`
         ),
         ...(quality.unreadable ? [`另有 ${quality.unreadable} 个历史文件无法读取，已跳过`] : []),
         `时间戳${mode} · ${data.zone}`,
@@ -83,7 +90,8 @@ export function buildView(data: Summary, q: Query): Report {
       { lines: [`本年首末记录  ${s.first!.date} — ${s.last!.date}`] },
       ...calendarPanels(data)
     )
-  if (range === 'overview')
+  if (range === 'overview') {
+    const [word, reason] = keyword(data)
     return single(
       title,
       {
@@ -91,12 +99,16 @@ export function buildView(data: Summary, q: Query): Report {
           describe('今天', data.daily),
           describe('本月', data.monthly),
           describe('今年', s),
-          ...(quality.undated ? [`另有 ${quality.undated} 条无时间记录，可用 cmdfilm --all 查看`] : []),
+          ...(quality.undated
+            ? [`另有 ${quality.undated} 条无时间记录，可用 cmdfilm --all 查看`]
+            : []),
           '今年常用命令'
         ]
       },
-      ranking(s, 5)
+      ranking(s, 5),
+      { lines: ['✦  年度关键词 · ' + word, reason], note: 'cmdfilm -i 探索   /   cmdfilm -p 放映' }
     )
+  }
   if (range === 'today')
     return single(title, { lines: [describe('今天', s)] }, ranking(s, 5), hourPanel(s))
   if (range === 'all')

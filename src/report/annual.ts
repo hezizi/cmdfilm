@@ -1,3 +1,5 @@
+import { portrait } from './portrait.ts'
+import { changes, habit, landmark } from './stories.ts'
 import { percent, type Summary, type Stats } from '../stats/aggregate.ts'
 import { pad, peak } from '../stats/calendar.ts'
 import { interlude } from './ai.ts'
@@ -56,40 +58,6 @@ function weekdayPanel(s: Stats): Panel {
   }
 }
 
-function transition({ stats, year, today, from, to }: Summary): Chapter | undefined {
-  const npm = stats.rank.find((item) => item.name === 'npm')
-  const pnpm = stats.rank.find((item) => item.name === 'pnpm')
-  if (!npm || !pnpm || !from || !to) return
-  let prev: { sign: number; text: string } | undefined
-  for (let i = 0; i < 12; i++) {
-    const month = year + '-' + pad(i + 1)
-    const first = month + '-01'
-    const end = new Date(Date.parse(first + 'T00:00:00Z'))
-    end.setUTCMonth(i + 1, 0)
-    const a = npm.months[i]!,
-      b = pnpm.months[i]!
-    if (
-      first < from ||
-      end.toISOString().slice(0, 10) > to ||
-      month >= today.slice(0, 7) ||
-      a === b
-    ) {
-      prev = undefined
-      continue
-    }
-    const text =
-      a > b ? `${i + 1} 月　npm ${a} 条 · pnpm ${b} 条` : `${i + 1} 月　pnpm ${b} 条 · npm ${a} 条`
-    const sign = Math.sign(a - b)
-    if (prev && prev.sign !== sign) {
-      return chapter('transition', '第五章 · 转场', {
-        lines: [prev.text, text],
-        note: `${i + 1} 月，${a > b ? 'npm' : 'pnpm'} 的留存记录数反超。`
-      })
-    }
-    prev = { sign, text }
-  }
-}
-
 export function buildAnnualReport(data: Summary): Report {
   const { stats: s, year, today } = data
   const first = s.first!,
@@ -105,7 +73,7 @@ export function buildAnnualReport(data: Summary): Report {
   const chapters: Chapter[] = [
     chapter('opening', '序幕 · 第一帧', {
       lines: endpoint(first),
-      note: '这是今年留存的第一条命令。'
+      note: year + ' 年留存的第一条命令。'
     }),
     chapter('overview', '第一章 · 全景', {
       spotlight: s.total,
@@ -128,11 +96,19 @@ export function buildAnnualReport(data: Summary): Report {
       ]
     })
   }
+  const profile = portrait(data)
+  const pair = profile.pairs[0]
+  if (pair && pair.joint >= 2)
+    chapters.at(-1)!.panels.push({
+      lines: [`${pair.left.name} × ${pair.right.name} · 同日出现 ${pair.joint} 天`]
+    })
+  const pattern = habit(s)
+  if (pattern) chapters.at(-1)!.panels.push(pattern)
   if (data.ai.total) chapters.push(interlude(data))
-  const change = transition(data)
-  if (change) chapters.push(change)
+  const shifts = changes(data)
+  if (shifts.length) chapters.push(chapter('transition', '第五章 · 转场', ...shifts))
   chapters.push(
-    chapter('focus', '第六章 · 特写', {
+    chapter('focus', shifts.length ? '第六章 · 特写' : '特写 · 年度高光', {
       spotlight: day.count,
       lines: [
         day.date,
@@ -142,6 +118,16 @@ export function buildAnnualReport(data: Summary): Report {
       note: `这是本年留下记录最多的一天${tied(focus.tied)}。`
     })
   )
+  if (profile.varied !== undefined && profile.varied !== focus.index) {
+    const varied = profile.days[profile.varied]!
+    if (varied.kinds > day.names.size)
+      chapters.at(-1)!.panels.push({
+        lines: [varied.date + ' · ' + varied.kinds + ' 种主命令'],
+        note: '这天用到的主命令种类，比命令最多的那天还多。'
+      })
+  }
+  const moment = landmark(s)
+  if (moment) chapters.at(-1)!.panels.push(moment)
   const closing = endpoint(last)
   if (s.total > 1 && first.command && first.command === last.command)
     closing.push(`首尾两次 ${first.command} 之间，留下了 ${s.total - 2} 条命令。`)
@@ -151,5 +137,6 @@ export function buildAnnualReport(data: Summary): Report {
       note: current ? 'TO BE CONTINUED.' : 'FIN.'
     })
   )
-  return { title: `行影 · CmdFilm　${year}`, chapters }
+  chapters.at(-1)!.panels.push({ lines: ['年度关键词 · ' + profile.word], note: profile.reason })
+  return { title: `行影 · CmdFilm　${year}`, chapters, portrait: profile }
 }
