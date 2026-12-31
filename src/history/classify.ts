@@ -156,7 +156,7 @@ function classifyRecord(body: string, format: Format): Pick<SafeEvent, 'command'
 
 export async function scanHistory(
   input: HistoryInput,
-  emit: (event: SafeEvent) => void
+  emit: (event: SafeEvent, sourceIndex: number) => void
 ): Promise<ScanResult> {
   const stats: ScanResult = {
     unreadable: 0, sources: [], dated: 0, undated: 0, broken: 0, first: null, last: null
@@ -176,7 +176,7 @@ export async function scanHistory(
         stats.first = Math.min(stats.first ?? seconds, seconds)
         stats.last = Math.max(stats.last ?? seconds, seconds)
       }
-      emit({ order, seconds, ...classifyRecord(row.body, file.format) })
+      emit({ order, seconds, ...classifyRecord(row.body, file.format) }, stats.sources.length - 1)
     }
   }
   if ('files' in input) stats.unreadable = input.diagnostics.unreadable

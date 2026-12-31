@@ -7,6 +7,8 @@ export type Range = 'overview' | 'today' | 'all' | number
 export type Summary = Awaited<ReturnType<typeof aggregate>>
 export type Stats = Summary['stats']
 type When = ReturnType<ReturnType<typeof localCalendar>['at']>
+// Only interactive sessions request a reel. Never retain a raw line, path or argument.
+export type Shot = SafeEvent & When & { seconds: number; source: number }
 type Endpoint = { seconds: number; command: string | null; date: string; time: string }
 type Day = { date: string; count: number; names: Map<string, number>; first: Endpoint; last: Endpoint }
 type Command = { name: string; count: number; dates: Set<string>; months: number[] }
@@ -93,7 +95,18 @@ function buckets() {
   return { add, finish }
 }
 
-export async function aggregate(lines: HistoryInput, range: Range, cal = localCalendar()) {
+export function recut(original: Summary, reel: readonly Shot[], exclude: (shot: Shot) => boolean): Summary {
+  const selected = buckets()
+  const ai = summarizeAi()
+  for (const shot of reel) {
+    if (exclude(shot)) continue
+    selected.add(shot, shot)
+    ai.add(shot.ai, shot.seconds, shot.date)
+  }
+  return { ...original, stats: selected.finish(), ai: ai.finish() }
+}
+
+export async function aggregate(lines: HistoryInput, range: Range, cal = localCalendar(), reel?: Shot[]) {
   const selected = buckets()
   const ai = summarizeAi()
   const undated = range === 'overview' ? { stats: buckets(), ai: summarizeAi() } : undefined
@@ -101,7 +114,7 @@ export async function aggregate(lines: HistoryInput, range: Range, cal = localCa
   const monthly = buckets()
   const { today, zone } = cal
   const year = typeof range === 'number' ? String(range).padStart(4, '0') : today.slice(0, 4)
-  const quality = await scanHistory(lines, (event) => {
+  const quality = await scanHistory(lines, (event, source) => {
     const when = event.seconds === null ? null : cal.at(event.seconds)
     if (!when && undated) {
       undated.stats.add(event, null)
@@ -117,6 +130,8 @@ export async function aggregate(lines: HistoryInput, range: Range, cal = localCa
     ) {
       selected.add(event, when)
       ai.add(event.ai, event.seconds, when?.date)
+      if (reel && when && event.seconds !== null)
+        reel.push({ ...event, ...when, seconds: event.seconds, source })
     }
   })
   const fallback = !quality.dated && quality.undated ? undated : undefined

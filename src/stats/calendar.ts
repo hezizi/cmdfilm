@@ -1,3 +1,4 @@
+export const night = (hour: number) => hour >= 23 || hour < 5
 export const pad = (n: number) => String(n).padStart(2, '0')
 export const dayNumber = (date: string) => Date.parse(date + 'T00:00:00Z') / 86400000
 export const dayString = (day: number) => new Date(day * 86400000).toISOString().slice(0, 10)
