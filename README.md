@@ -1,12 +1,12 @@
 # 行影 · CmdFilm
 
-CmdFilm 把你的 Shell 历史做成一份能在终端里放映的年度报告。你可以查看常用命令、活跃日历和 AI 工具使用情况，也能导出一张年度海报。所有数据都在本机处理。
+CmdFilm 把你的 Shell 历史做成一份能在终端里放映的年度报告。你可以查看常用命令、活跃日历和 AI 工具使用情况，也能导出一张年度海报。
 
 ![CmdFilm 使用虚构数据演示年报放映、活跃日历、作息曲线和导演模式](https://raw.githubusercontent.com/hezizi/cmdfilm/main/assets/cmdfilm-demo.gif)
 
 ## 快速体验
 
-需要 Node.js 24.2 或更高版本。演示使用虚构数据，不读取你的命令历史。
+需要 Node.js 24.2 或更高版本
 
 ```sh
 npx @yuci/cmdfilm --demo
