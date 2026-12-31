@@ -1,6 +1,13 @@
 import { columns, gold, ink } from '../render/terminal.ts'
 import { theme } from '../render/visual.ts'
 import { viewport } from '../render/viewport.ts'
+import {
+  pictureBlocks,
+  pictureSize,
+  placePicture,
+  type Picture,
+  type PictureMode
+} from '../render/picture.ts'
 import type { State } from './navigation.ts'
 import type { Screen } from './screens.ts'
 
@@ -127,15 +134,22 @@ export interface Page {
   progress?: number
   // Ask for another frame soon. The page keeps its own clock.
   animating?: boolean
+  // Takes the place of the content wherever colors are available.
+  picture?: Picture
 }
 
 export function drawPage(
-  { label, page, content, prompt, accent = gold, centered, progress }: Page,
+  { label, page, content, prompt, accent = gold, centered, progress, picture }: Page,
   cols: number,
   rows: number,
-  color: boolean
+  color: boolean,
+  mode: PictureMode = 'ansi'
 ) {
   const { width, height, top } = viewport(cols, rows)
+  const shown = color ? picture : undefined
+  const size = pictureSize(width, height)
+  if (shown)
+    content = mode === 'kitty' ? [''] : pictureBlocks(shown.pixels, size.cols, size.rows, mode)
   const left = ' '.repeat(Math.floor((cols - width) / 2))
   const center = (s: string) => ' '.repeat(Math.max(0, Math.floor((width - columns(s)) / 2))) + s
   const header =
@@ -168,5 +182,9 @@ export function drawPage(
   ]
   // Leave a row clear to avoid scrolling the alternate buffer.
   const text = '\x1b[H' + lines.map((s) => left + s + '\x1b[K').join('\r\n') + '\x1b[J'
-  return text
+  if (!shown || mode !== 'kitty') return text
+  // Below the top margin, the label and its line. Terminal positions start at 1.
+  const y = top + 3 + Math.floor((height - size.rows) / 2)
+  const x = 1 + Math.floor((cols - size.cols) / 2)
+  return text + `\x1b[${y};${x}H` + placePicture(shown.png, size.rows)
 }

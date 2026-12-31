@@ -16,6 +16,9 @@ import { gold, ink, jade, panelRows } from '../render/terminal.ts'
 import { calendar } from './calendar.ts'
 import type { Page } from './motion.ts'
 import { stage } from '../render/viewport.ts'
+import type { Picture } from '../render/picture.ts'
+import { encodePoster, paintPoster } from '../render/poster.ts'
+import { posterData } from '../report/poster.ts'
 import { modeBars, partnerPanel, partnersPage } from './partners.ts'
 
 function choices(items: string[], selected: number, color: boolean, size = items.length) {
@@ -62,6 +65,16 @@ export function explorer(
   let picking = false
   const filename = query.demo ? 'cmdfilm-demo-' + year + '.png' : posterName(year)
   let save: 'confirm' | { ok: boolean; message: string } | undefined
+  let picture: Picture | undefined
+  // Painted once, on the first visit. These are the bytes that get saved.
+  function poster() {
+    const source = picture ? undefined : posterData(data)
+    if (source) {
+      const pixels = paintPoster(source)
+      picture = { pixels, png: encodePoster(pixels) }
+    }
+    return picture
+  }
   let selected = 0
   let offset = 0
   let limit = 0
@@ -204,12 +217,12 @@ export function explorer(
     if (save)
       return {
         label: '↗  年度纪念图',
-        page: scope,
+        page: save === 'confirm' ? filename : scope,
         accent: jade,
+        picture: save === 'confirm' ? poster() : undefined,
         content:
           save === 'confirm'
             ? [
-                filename,
                 '1080 × 1920  ·  PNG',
                 '',
                 '月度山脊、每日热力图、作息表盘',

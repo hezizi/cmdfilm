@@ -5,6 +5,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { runCli } from '../src/cli/main.ts'
 import { localCalendar } from '../src/stats/calendar.ts'
 import { columns } from '../src/render/terminal.ts'
+import { erasePicture, type PictureMode } from '../src/render/picture.ts'
 import { clock, fixture } from './samples.ts'
 
 class Keyboard extends EventEmitter {
@@ -50,7 +51,11 @@ class Display extends EventEmitter {
 function setup(flag = '-p') {
   const input = new Keyboard(),
     output = new Display()
-  const terminal = { input, output, term: 'xterm' }
+  const terminal: { input: Keyboard; output: Display; term: string; picture?: PictureMode } = {
+    input,
+    output,
+    term: 'xterm'
+  }
   const results = { out: '', err: '', reads: 0 }
   function run(args: string[] = [], file = 'annual') {
     return runCli([...(flag ? [flag] : []), ...args], {
@@ -332,6 +337,31 @@ test('no motion immediately reveals each shot, and export in the menu can be can
   input.key('q')
   assert.equal(await code, 0)
   restored()
+})
+
+test('the poster preview is erased when it closes, resizes or the session ends', async () => {
+  for (const leave of ['cancel', 'quit'] as const) {
+    const { input, output, terminal, run } = setup()
+    terminal.picture = 'kitty'
+    const ready = once(output, 'write')
+    const code = run(['--no-motion'])
+    await ready
+    input.key('s')
+    assert.match(output.frames.at(-1)!, /\x1b_Ga=T/)
+    assert.ok(!output.frames.join('').includes(erasePicture))
+    output.size(100, 30)
+    assert.ok(output.frames.at(-1)!.startsWith(erasePicture))
+    assert.match(output.frames.at(-1)!, /\x1b_Ga=T/)
+    if (leave === 'cancel') {
+      input.key(esc)
+      await new Promise((resolve) => setTimeout(resolve, 550))
+      assert.ok(output.frames.at(-1)!.startsWith(erasePicture))
+      assert.doesNotMatch(output.frames.at(-1)!, /\x1b_Ga=T/)
+    }
+    input.key('\x03')
+    assert.equal(await code, 130)
+    assert.equal(output.frames.at(-1)!.startsWith(erasePicture), leave === 'quit')
+  }
 })
 
 test('time travel, command duel, scored film credits, keepsake and replay share one session', async () => {

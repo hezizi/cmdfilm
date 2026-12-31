@@ -9,6 +9,7 @@ import { layoutScreens, relocate, type Screen } from './screens.ts'
 import { initial, navigate, type State } from './navigation.ts'
 import { drawPage, frame } from './motion.ts'
 import { viewport } from '../render/viewport.ts'
+import { erasePicture, type PictureMode } from '../render/picture.ts'
 
 export interface Terminal {
   input: EventEmitter & {
@@ -26,6 +27,7 @@ export interface Terminal {
     write(s: string): void
   }
   term?: string
+  picture?: PictureMode
 }
 
 export function playable({ input, output, term }: Terminal) {
@@ -68,6 +70,13 @@ export function runPlayback(
   let start = performance.now()
   let intro = !query.noMotion
   let timer: NodeJS.Timeout | undefined
+  // Images float above the text, so clearing the screen does not remove them.
+  let pictured = false
+  function show(text: string, picture = false) {
+    const erase = pictured ? erasePicture : ''
+    pictured = picture && color && terminal.picture === 'kitty'
+    output.write(erase + text)
+  }
   const wasRaw = !!input.isRaw
   const wasFlowing = input.readableFlowing
   // The readline decoder owns listeners. Keep them off the caller's stdin.
@@ -97,7 +106,7 @@ export function runPlayback(
         code = 1
       }
       try {
-        output.write('\x1b[0m\x1b[?25h\x1b[?1049l')
+        show('\x1b[0m\x1b[?25h\x1b[?1049l')
       } catch {
         code = 1
       }
@@ -116,7 +125,10 @@ export function runPlayback(
         const page = projection ? undefined : explore.page(width, height)
         if (page) {
           auto = false
-          output.write(drawPage(page, output.columns, output.rows, color))
+          show(
+            drawPage(page, output.columns, output.rows, color, terminal.picture),
+            !!page.picture
+          )
           if (page.animating && !closed) timer = setTimeout(draw, 40)
           return
         }
@@ -137,7 +149,7 @@ export function runPlayback(
           auto,
           !!projection
         )
-        output.write(view.text)
+        show(view.text)
         if (view.done) {
           state.animating = false
           // Hold the completed frame, so the animation never eats reading time.

@@ -11,6 +11,7 @@ import { renderText } from '../render/text.ts'
 import { playable, runPlayback, type Terminal } from '../play/session.ts'
 import { buildView } from '../report/views.ts'
 import { renderTerminal } from '../render/terminal.ts'
+import { pictureMode } from '../render/picture.ts'
 
 interface Environment {
   terminal?: Terminal
@@ -101,7 +102,12 @@ if (import.meta.main === undefined || (import.meta.main && !supported)) {
   process.exitCode = await runCli(process.argv.slice(2), {
     source: openHistory,
     calendar: localCalendar(),
-    terminal: { input: process.stdin, output: process.stdout, term: process.env.TERM },
+    terminal: {
+      input: process.stdin,
+      output: process.stdout,
+      term: process.env.TERM,
+      picture: pictureMode(process.env)
+    },
     width: process.stdout.isTTY ? process.stdout.columns : undefined,
     out: (s) => process.stdout.write(s),
     err: (s) => process.stderr.write(s)
