@@ -87,7 +87,7 @@ function chunk(tag: string, body: Buffer) {
   return out
 }
 
-function png(pixels: Buffer) {
+export function encodePoster(pixels: Buffer) {
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width)
   header.writeUInt32BE(height, 4)
@@ -111,7 +111,9 @@ function mix(a: number, b: number, t: number) {
   return rgb
 }
 
-export function renderPoster(data: Poster) {
+export const renderPoster = (data: Poster) => encodePoster(paintPoster(data))
+
+export function paintPoster(data: Poster) {
   const stride = width * 3 + 1
   const pixels = Buffer.alloc(stride * height)
   const paper = 0xfff2d1,
@@ -372,5 +374,5 @@ export function renderPoster(data: Poster) {
     if (week % 2 === 0) rect(237 + x, 602, Math.min(bar, 101 - x), 19, paper)
     x += week % 2 ? 1 + (level % 2) : bar
   }
-  return png(pixels)
+  return pixels
 }
