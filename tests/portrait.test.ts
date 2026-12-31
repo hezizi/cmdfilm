@@ -69,10 +69,16 @@ test('all scenes handle minimum, intermediate and large layouts with long comman
         'get-childitem',
         'set-location',
         'get-content',
+        'docker-compose',
         'claude',
         'codex',
         'gemini',
-        'pi --print'
+        'pi',
+        'opencode',
+        'cline',
+        'grok',
+        'omp',
+        'agy'
       ].map((c) => row(i + 1, c))
     ).flat(),
     2026,
@@ -88,7 +94,9 @@ test('all scenes handle minimum, intermediate and large layouts with long comman
     [120, 32]
   ] as const) {
     const list = layoutScreens(report, cols, rows, true)
-    assert.ok(list.some((s) => s.scene === 'constellation'))
+    const stars = list.find((s) => s.scene === 'constellation')!.lines(1)
+    assert.ok(stars.length <= rows - 6, 'constellation ' + cols + '×' + rows)
+    assert.doesNotMatch(stars.join(''), /undefined/)
     for (const [index, s] of list.entries()) {
       for (const elapsed of [0, 320, 2000]) {
         const state = {

@@ -14,7 +14,7 @@ test('leap year, long rankings and tied partners fit the interactive viewport', 
   const commands =
     'git cd ls git npm yarn pnpm bun node docker vim nvim ssh pwd echo cat rg grep open mkdir rm cp mv touch clear code brew npx python python3 cargo go make curl cmdfilm claude codex gemini get-childitem set-location get-content dotnet'
       .split(' ')
-      .concat('pi --print')
+      .concat('docker-compose', 'pi', 'opencode', 'cline', 'grok', 'omp', 'agy')
   const lines = Array.from({ length: 366 }, (_, i) =>
     commands.map((c, j) => ': ' + (Date.UTC(2024, 0, i + 1, 2) / 1000 + j) + ':0;' + c)
   ).flat()

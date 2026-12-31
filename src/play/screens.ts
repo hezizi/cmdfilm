@@ -304,7 +304,7 @@ export function layoutScreens(
         )
       if (id === 'ai' && profile.partners.some((t) => t.days.filter(Boolean).length > 1))
         extra('constellation', '幕间 · 相伴星图', 'calendar', (f) =>
-          constellation(profile, width, color, f)
+          constellation(profile, width, height, color, f)
         )
       if (id === 'cast' && profile.pairs.length)
         extra(

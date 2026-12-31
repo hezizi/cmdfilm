@@ -144,11 +144,16 @@ export function director(
           : lost.length
             ? lost[0] + (lost.length > 1 ? ' 等 ' + lost.length + ' 天' : '') + ' 从片中消失'
             : '剪掉 ' + removed + ' 条，所有活跃日都在'
+    const before = lead(original),
+      after = lead(s)
     const info = [
       delta('活跃日', original.days.length, s.days.length),
       delta('最长连续', original.streak!.count, s.streak?.count ?? 0),
       delta('AI 天数', data.ai.days, cut.ai.days),
-      '主角 ' + ink(lead(original), gold, color) + ' → ' + ink(lead(s), jade, color)
+      '主角 ' +
+        ink(before, gold, color) +
+        (before.length + after.length > 27 ? '→' : ' → ') +
+        ink(after, jade, color)
     ]
     const tracks = [
       '原片   ' + track(original, peak, gold, color),

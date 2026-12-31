@@ -218,7 +218,13 @@ export function egg(p: Portrait, width: number, color: boolean) {
   ]
 }
 
-export function constellation(p: Portrait, width: number, color: boolean, f: number) {
+export function constellation(
+  p: Portrait,
+  width: number,
+  height: number,
+  color: boolean,
+  f: number
+) {
   const gap = width >= 52 ? ' ' : ''
   const offset = width >= 52 ? 14 : 12
   const lines = [
@@ -229,8 +235,10 @@ export function constellation(p: Portrait, width: number, color: boolean, f: num
     )
   ]
   const max = Math.max(1, ...p.partners.flatMap((t) => t.days))
-  for (const [i, t] of p.partners.entries()) {
-    const tone = [jade, sky, coral, iris][i]!
+  // Partners are ranked by days. The smallest window has room for the first seven.
+  const cast = p.partners.slice(0, height - 3)
+  for (const [i, t] of cast.entries()) {
+    const tone = [jade, sky, coral, iris, gold][i % 5]!
     const cells = t.days.map((n, m) =>
       m >= Math.ceil(f * 12)
         ? '  '
@@ -240,11 +248,16 @@ export function constellation(p: Portrait, width: number, color: boolean, f: num
     )
     lines.push(ink(t.name.padEnd(offset), tone, color) + cells.join(gap))
   }
+  const blank = lines.length + 4 <= height ? [''] : []
   return [
-    ink('✦  各月相伴天数', jade, color),
-    '',
+    ink(
+      '✦  各月相伴天数' + (cast.length < p.partners.length ? ' · 前 ' + cast.length + ' 位' : ''),
+      jade,
+      color
+    ),
+    ...blank,
     ...lines,
-    '',
+    ...blank,
     ink('▂▄▆█  少 → 多    ·  无记录', muted, color)
   ]
 }

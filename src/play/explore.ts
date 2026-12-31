@@ -1,5 +1,6 @@
 import { quizGame } from './quiz.ts'
 import { studio, attractions } from './studio/index.ts'
+import { windowed } from './studio/ui.ts'
 import { dashboard, labels, type Section } from './dashboard.ts'
 import { portrait } from '../report/portrait.ts'
 import { egg } from './scenes.ts'
@@ -15,8 +16,8 @@ import { gold, ink, jade, panelRows } from '../render/terminal.ts'
 import { calendar } from './calendar.ts'
 import type { Page } from './motion.ts'
 
-function choices(items: string[], selected: number, color: boolean) {
-  return items.map((item, i) =>
+function choices(items: string[], selected: number, color: boolean, size = items.length) {
+  return windowed(items, selected, size, (item, i) =>
     i === selected ? ink('  ›  ' + item, gold, color) : '     ' + item
   )
 }
@@ -268,7 +269,12 @@ export function explorer(
         label: '✦  ' + labels.ai,
         page: scope,
         accent: jade,
-        content: [intro, data.ai.total + ' 条调用记录', '', ...choices(partners, partner, color)],
+        content: [
+          intro,
+          data.ai.total + ' 条调用记录',
+          ...(partners.length + 3 <= height ? [''] : []),
+          ...choices(partners, partner, color, height - 2)
+        ],
         prompt: '↑ ↓ 选择  Enter 查看  Esc 返回'
       }
     }

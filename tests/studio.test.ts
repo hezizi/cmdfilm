@@ -195,7 +195,7 @@ test('all studio pages fit a narrow terminal, with safe names, unknowns and long
   for (const input of [
     [row(1, '/PRIVATE/SECRET')],
     demoHistory(),
-    ['get-childitem', 'get-content', 'set-location', 'git', 'pnpm'].map((s) => row(1, s))
+    ['get-childitem', 'docker-compose', 'get-content', 'set-location', 'git', 'pnpm'].map((s) => row(1, s))
   ]) {
     const { data, reel } = await sample(input)
     for (const color of [true, false]) {
