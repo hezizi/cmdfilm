@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs'
 import { demoHistory } from './demo.ts'
 import { savePoster } from './export.ts'
 import { parseArgs, help, type Query } from './args.ts'
@@ -20,6 +21,11 @@ interface Environment {
   calendar: ReturnType<typeof localCalendar>
 }
 
+// src/cli and dist/cli are equally deep, and npm always ships package.json.
+function version(): string {
+  return JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version
+}
+
 export async function runCli(argv: string[], env: Environment): Promise<number> {
   let q
   try {
@@ -31,7 +37,7 @@ export async function runCli(argv: string[], env: Environment): Promise<number> 
     return 2
   }
   if (q.view === 'help' || q.view === 'version') {
-    env.out((q.view === 'help' ? help : 'cmdfilm 0.4.1') + '\n')
+    env.out((q.view === 'help' ? help : 'cmdfilm ' + version()) + '\n')
     return 0
   }
   try {
