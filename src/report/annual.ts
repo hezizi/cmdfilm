@@ -1,6 +1,7 @@
 import { portrait } from './portrait.ts'
 import { changes, habit, landmark } from './stories.ts'
-import { percent, type Summary, type Stats } from '../stats/aggregate.ts'
+import { takeOf } from './take.ts'
+import { percent, type Shot, type Summary, type Stats } from '../stats/aggregate.ts'
 import { pad, peak } from '../stats/calendar.ts'
 import { interlude } from './ai.ts'
 import { filmCut } from './film.ts'
@@ -59,7 +60,7 @@ function weekdayPanel(s: Stats): Panel {
   }
 }
 
-export function buildAnnualReport(data: Summary): Report {
+export function buildAnnualReport(data: Summary, reel?: readonly Shot[]): Report {
   const { stats: s, year, today } = data
   const first = s.first!,
     last = s.last!
@@ -143,6 +144,7 @@ export function buildAnnualReport(data: Summary): Report {
     title: `行影 · CmdFilm　${year}`,
     chapters,
     film: filmCut(chapters, data),
+    take: reel && takeOf(reel, day.date),
     portrait: profile
   }
 }

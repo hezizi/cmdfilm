@@ -19,7 +19,7 @@ export function studio(
   data: Summary,
   reel: readonly Shot[],
   color: boolean,
-  project: (cut: Summary) => void
+  project: (cut: Summary, kept: readonly Shot[]) => void
 ) {
   const awards = { cut: false, win: false, streak: false }
   let notice = ''
@@ -29,9 +29,9 @@ export function studio(
   }
   const create = [
     () =>
-      director(data, reel, color, (cut) => {
+      director(data, reel, color, (cut, kept) => {
         unlock('cut', '平行宇宙')
-        project(cut)
+        project(cut, kept)
       }),
     () => survival(data.stats, color, () => unlock('win', '天才选角')),
     () =>

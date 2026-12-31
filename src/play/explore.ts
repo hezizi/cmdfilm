@@ -64,7 +64,7 @@ export function explorer(
   color: boolean,
   profile = data.stats.days.length ? portrait(data) : undefined,
   reel: readonly Shot[] = [],
-  project: (cut: Summary) => void = () => {}
+  project: (cut: Summary, kept: readonly Shot[]) => void = () => {}
 ) {
   const { stats, year, range } = data
   const dated = stats.days.length > 0

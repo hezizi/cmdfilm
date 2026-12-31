@@ -37,7 +37,7 @@ export function director(
   data: Summary,
   reel: readonly Shot[],
   color: boolean,
-  screen: (cut: Summary) => void
+  screen: (cut: Summary, kept: readonly Shot[]) => void
 ): Activity {
   const original = data.stats
   const options = rules(data, reel)
@@ -93,7 +93,13 @@ export function director(
         cursor = options.indexOf(other)
         edit(new Set([other]))
       }
-    } else if (confirm(key) && cut.stats.total && selected.size) screen(cut)
+    } else if (confirm(key) && cut.stats.total && selected.size) {
+      const filters = [...selected]
+      screen(
+        cut,
+        reel.filter((shot) => !filters.some((r) => r.matches(shot)))
+      )
+    }
     else cursor = move(key, cursor, options.length)
   }
 

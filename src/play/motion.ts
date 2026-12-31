@@ -29,7 +29,8 @@ const durations: Record<NonNullable<Screen['effect']>, number> = {
   count: 800,
   calendar: 720,
   bars: 480,
-  recast: 2400
+  recast: 2400,
+  rehearsal: 8000
 }
 
 export function frame(
@@ -44,7 +45,7 @@ export function frame(
   projected = false
 ) {
   const screen = list[state.index]!
-  const duration = durations[screen.effect ?? 'bars']
+  const duration = screen.duration ?? durations[screen.effect ?? 'bars']
   const progress = state.animating ? Math.min(1, elapsed / duration) : 1
   const [icon, accent] = theme(screen.id)
   const chapter = screen.chapter
@@ -61,7 +62,13 @@ export function frame(
       : help
     : screen.lines(progress, state.cursor, state.variant, score)
   // A short shutter opens from the middle, without slicing colored text.
-  if (!state.help && screen.chapter !== 0 && screen.page === 1 && progress < 0.24) {
+  if (
+    !state.help &&
+    screen.chapter !== 0 &&
+    screen.page === 1 &&
+    screen.effect !== 'rehearsal' &&
+    progress < 0.24
+  ) {
     const center = (content.length - 1) / 2
     const radius = ((progress / 0.24) * content.length) / 2
     for (const [i, line] of content.entries()) {

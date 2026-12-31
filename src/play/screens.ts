@@ -21,6 +21,7 @@ import {
   strip,
   center
 } from './scenes.ts'
+import { rehearsal, runtime } from './rehearsal.ts'
 import type { Portrait } from '../report/portrait.ts'
 import { histogram, numerals, theme, muted } from '../render/visual.ts'
 
@@ -33,8 +34,10 @@ export interface Screen {
   offset: number
   page: number
   pages: number
-  effect?: 'calendar' | 'bars' | 'count' | 'reveal' | 'panorama' | 'roll' | 'recast'
-  scene?: 'recast' | 'rewind' | 'duel' | 'credits' | 'keyword' | 'bookend' | 'constellation'
+  effect?: 'calendar' | 'bars' | 'count' | 'reveal' | 'panorama' | 'roll' | 'rehearsal' | 'recast'
+  // Overrides the default length of the effect, in milliseconds.
+  duration?: number
+  scene?: 'rehearsal' | 'recast' | 'rewind' | 'duel' | 'credits' | 'keyword' | 'bookend' | 'constellation'
   moments?: number[]
   steps?: number
   variants?: number
@@ -121,6 +124,13 @@ export function layoutScreens(
           'roll'
         )
         Object.assign(chapter.at(-1)!, { title: '尾声 · 演职表', scene: 'credits' })
+        continue
+      }
+      const { take } = report
+      if (take && id === 'focus' && panel === 0) {
+        const note = p.note?.includes('并列') ? '并列全年最多' : '全年最多'
+        append((f) => rehearsal(take, width, height, color, f, note), 0, 'rehearsal')
+        Object.assign(chapter.at(-1)!, { scene: 'rehearsal', duration: runtime(take) })
         continue
       }
       // Keep weekday rows together, even on a 40×16 screen.

@@ -39,7 +39,7 @@ export function runPlayback(
   reel: readonly Shot[]
 ): Promise<number | 'static'> {
   const { input, output } = terminal
-  const report = summary.stats.days.length ? buildAnnualReport(summary) : undefined
+  const report = summary.stats.days.length ? buildAnnualReport(summary, reel) : undefined
   if (query.demo && report) report.title = '演示 · 行影  ' + summary.year
   let projection:
     | {
@@ -49,8 +49,8 @@ export function runPlayback(
         shot: Screen
       }
     | undefined
-  const explore = explorer(summary, query, color, report?.portrait, reel, (cut) => {
-    const edited = buildAnnualReport(cut)
+  const explore = explorer(summary, query, color, report?.portrait, reel, (cut, kept) => {
+    const edited = buildAnnualReport(cut, kept)
     edited.title = (query.demo ? '演示 · ' : '') + '导演剪辑版  ' + cut.year
     projection = { report: edited, resume: state, intro, shot: list[state.index]! }
     state = initial()
