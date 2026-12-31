@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -67,4 +67,14 @@ test('only folders inside the home folder are confirmed', (t) => {
   assert.equal(folder('work/../../' + home.split('/').at(-1)), false)
   assert.equal(folder(tmpdir()), false)
   assert.equal(homeFolders({})('work/app'), false)
+})
+
+test('folder checks do not follow links outside the home folder', (t) => {
+  const home = bin(t)
+  const outside = bin(t)
+  mkdirSync(join(outside, 'app'))
+  symlinkSync(outside, join(home, 'link'), process.platform === 'win32' ? 'junction' : 'dir')
+  const folder = homeFolders({ HOME: home })
+  assert.equal(folder('~/link'), false)
+  assert.equal(folder('link/app'), false)
 })

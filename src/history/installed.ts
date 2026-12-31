@@ -1,5 +1,5 @@
-import { readdirSync, statSync } from 'node:fs'
-import { isAbsolute, join, posix, win32 } from 'node:path'
+import { lstatSync, readdirSync } from 'node:fs'
+import { isAbsolute, join, normalize, posix, sep, win32 } from 'node:path'
 
 // Folder listings only. Never run, open or resolve anything found on PATH.
 export function installedCommands(
@@ -34,15 +34,22 @@ export function installedCommands(
 export function homeFolders({ HOME: home }: NodeJS.ProcessEnv): (path: string) => boolean {
   const seen = new Map<string, boolean>()
   function check(path: string) {
-    if (!home || path.split('/').includes('..')) return false
+    if (!home || !isAbsolute(home) || path.split('/').includes('..')) return false
     const full = path.startsWith('~/')
       ? join(home, path.slice(2))
       : isAbsolute(path)
-        ? path
+        ? normalize(path)
         : join(home, path)
-    if (!full.startsWith(join(home, '/'))) return false
+    const root = join(home, '/')
+    if (!full.startsWith(root)) return false
     try {
-      return statSync(full).isDirectory()
+      // Check each component so a symlink cannot redirect the lookup outside home.
+      let current = root
+      for (const part of full.slice(root.length).split(sep)) {
+        current = join(current, part)
+        if (!lstatSync(current).isDirectory()) return false
+      }
+      return true
     } catch {
       return false
     }

@@ -169,3 +169,13 @@ test('typing a folder counts as cd, while a possible script stays unnamed', asyn
   // CMD and PowerShell can't change folder this way.
   assert.deepEqual(await scan('cmd', ['..', 'Desktop/PRIVATE']), [null, null])
 })
+
+test('a directory jump preserves subsequent AI calls in the same record', async () => {
+  const events: SafeEvent[] = []
+  await scanHistory(['.. && codex', 'projects/ && claude -p "PRIVATE"'], (e) => events.push(e))
+  assert.deepEqual(events.map((e) => e.command), ['cd', 'cd'])
+  assert.deepEqual(events.flatMap((e) => e.ai), [
+    { tool: 'Codex', mode: 'interactive' },
+    { tool: 'Claude Code', mode: 'task' }
+  ])
+})

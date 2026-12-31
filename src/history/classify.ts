@@ -150,8 +150,9 @@ function classifyRecord(
   const calls = groups.map(executable)
   if (windows) {
     for (const call of calls) call.name = call.name.toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, '')
+  } else if (groups[0] && jumps(groups[0], folder)) {
+    calls[0]!.name = 'cd'
   }
-  if (!windows && groups[0] && jumps(groups[0], folder)) return { command: 'cd', ai: [] }
   const { name = '', bare = false } = calls[0] ?? {}
   const ai = nested ? [] : calls.flatMap(recognizeAi)
   // A typed path may point at a private script that shares its name with an installed command.
