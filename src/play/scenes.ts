@@ -1,6 +1,6 @@
 import type { Portrait } from '../report/portrait.ts'
 import { columns, wrap } from '../render/terminal.ts'
-import { coral, gold, ink, iris, jade, muted, sky } from '../render/visual.ts'
+import { coral, gold, ink, iris, jade, muted, partnerTone, sky } from '../render/visual.ts'
 import { pad } from '../stats/calendar.ts'
 import { clamp, pictureHeight, stage } from '../render/viewport.ts'
 
@@ -244,8 +244,10 @@ export function constellation(
   const max = Math.max(1, ...p.partners.flatMap((t) => t.days))
   // Partners are ranked by days. The smallest window has room for the first seven.
   const cast = p.partners.slice(0, height - 3)
+  // One empty line keeps neighbouring bars apart.
+  const airy = cast.length * 2 + 4 <= height
   for (const [i, t] of cast.entries()) {
-    const tone = [jade, sky, coral, iris, gold][i % 5]!
+    const tone = partnerTone(i)
     const cells = t.days.map((n, m) =>
       m >= Math.ceil(f * 12)
         ? empty
@@ -253,6 +255,7 @@ export function constellation(
           ? ink(label('·'), muted, color)
           : ink(bar('▂▄▆█'[Math.ceil((4 * n) / max) - 1]!), tone, color)
     )
+    if (i && airy) lines.push('')
     lines.push(ink(t.name.padEnd(offset), tone, color) + cells.join(gap))
   }
   const blank = lines.length + 4 <= height ? [''] : []

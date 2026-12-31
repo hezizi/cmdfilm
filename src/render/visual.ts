@@ -5,6 +5,9 @@ export const sky = 117
 export const iris = 147
 export const coral = 210
 export const muted = 245
+// One color per AI partner, shared by every page that lists them.
+const partnerTones = [jade, sky, coral, iris, gold, 228, 175, 80, 180]
+export const partnerTone = (i: number) => partnerTones[i % partnerTones.length]!
 export const ink = (text: string, tone: number, color: boolean) =>
   color && text ? `\x1b[38;5;${tone}m${text}\x1b[0m` : text
 
