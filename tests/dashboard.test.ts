@@ -45,6 +45,21 @@ test('choosing any entry never moves the page, at every size', async () => {
     }
 })
 
+test('icons keep their own colors, and only the current entry is filled', async () => {
+  const data = await demo()
+  const rows = dashboard(data, portrait(data), menu, 4, false, 76, 18, true).join('\n')
+  for (const [icon, tone] of [
+    ['▶', 215],
+    ['▦', 117],
+    ['✦', 115],
+    ['✂', 210],
+    ['◆', 115]
+  ] as const)
+    assert.ok(rows.includes(`\x1b[38;5;${tone}m${icon}\x1b[0m`), icon)
+  assert.equal(rows.split('\x1b[7;').length, 2)
+  assert.match(rows, /\x1b\[7;38;5;210m +◎  最活跃的一天/)
+})
+
 test('the ridge is the year itself: tallest at the busiest month, flat without records', () => {
   const months = [10, 0, 0, 20, 20, 20, 5, 5, 100, 5, 5, 5]
   // The sun is drawn with ░ in monochrome, so solid blocks are the ridge.

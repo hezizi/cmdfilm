@@ -144,12 +144,20 @@ export function dashboard(
   const roomy = width >= 47
   const span = !triptych && width >= 59 ? 22 : 18
   const narrow = roomy ? 17 : 16
-  // Only the current entry is colored, so there is a single thing to look at.
-  const entry = (active: boolean, icon: string, label: string, tone: number, size: number, gap = '  ') => {
-    const text = fill((active && !color ? '›' : ' ') + ' ' + icon + gap + label, size)
+  // Icons keep their own color. Only the current entry is filled across the row.
+  const entry = (
+    active: boolean,
+    icon: string,
+    label: string,
+    tone: number,
+    size: number,
+    gap = '  ',
+    number = ''
+  ) => {
+    const text = fill((active && !color ? '›' : ' ') + ' ' + number + icon + gap + label, size)
     return active
       ? invert(text, tone, color)
-      : text.replace(icon, () => ink(icon, muted, color))
+      : text.replace(icon, () => ink(icon, tone, color))
   }
   const list = menu.map((id, i) => {
     const [icon, tone] = theme(id)
@@ -182,7 +190,7 @@ export function dashboard(
   const side = [
     ink(fill('  片场', narrow), muted, color),
     ...attractions.map(({ name, icon, tone }, i) =>
-      entry(activity === i, i + 1 + ' ' + icon, name, tone, narrow, ' ')
+      entry(activity === i, icon, name, tone, narrow, ' ', i + 1 + ' ')
     )
   ]
   const section = menu[selected]!
