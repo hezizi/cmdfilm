@@ -1,3 +1,4 @@
+import { stage } from '../../render/viewport.ts'
 import { dayNumber, night, longestStreak } from '../../stats/calendar.ts'
 import type { Shot, Stats } from '../../stats/aggregate.ts'
 import { gold, ink, iris, jade, muted, sky } from '../../render/visual.ts'
@@ -139,7 +140,7 @@ export function museum(
           ),
           ...(show ? [''] : []),
           medal.goal,
-          meter(Math.min(medal.value, medal.target), medal.target, Math.min(32, width), color),
+          meter(Math.min(medal.value, medal.target), medal.target, stage(width, 32, 0.45), color),
           ink(won ? medal.detail : medal.value + ' / ' + medal.target, won ? jade : sky, color),
           ...(show ? ['', ink('本场奖牌仅在此次运行中保留', muted, color)] : [])
         ],

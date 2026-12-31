@@ -9,6 +9,7 @@ import { cast, coverage, optimum, survival } from '../src/play/studio/survival.t
 import { memory, memoryDeck } from '../src/play/studio/memory.ts'
 import { milestones, museum } from '../src/play/studio/museum.ts'
 import { tickets } from '../src/play/studio/shuffle.ts'
+import { viewport } from '../src/render/viewport.ts'
 import { columns } from '../src/render/terminal.ts'
 import { aggregate, type Shot, type Summary } from '../src/stats/aggregate.ts'
 import { localCalendar } from '../src/stats/calendar.ts'
@@ -211,10 +212,12 @@ test('all studio pages fit a narrow terminal, with safe names, unknowns and long
           [68, 14],
           [69, 10],
           [76, 18],
-          [88, 26]
+          [88, 26],
+          [156, 48]
         ] as const) {
-          const page = view.page(w, h)!
-          assert.ok(page.content.length <= h, page.label + ' ' + page.content.length + ' > ' + h)
+          const { width, height } = viewport(w + 4, h + 6)
+          const page = view.page(width, height)!
+          assert.ok(page.content.length <= height, page.label + ' ' + page.content.length + ' > ' + h)
           const text = drawPage(page, w + 4, h + 6, color)
           assert.doesNotMatch(text, /PRIVATE|SECRET/)
           if (!color) assert.doesNotMatch(text, /\x1b\[38/)

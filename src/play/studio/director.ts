@@ -1,3 +1,4 @@
+import { stage } from '../../render/viewport.ts'
 import { night } from '../../stats/calendar.ts'
 import { columns } from '../../render/terminal.ts'
 import { recut, type Shot, type Summary, type Stats } from '../../stats/aggregate.ts'
@@ -126,7 +127,7 @@ export function director(
         content: [
           ink(before.date, sky, color) + '    −' + (before.count - (after?.count ?? 0)) + ' 条',
           '',
-          ...(width >= 67 ? columnsOf(a, b, 32, color) : [...a, '', ...b])
+          ...(width >= 67 ? columnsOf(a, b, Math.min(46, stage(width, 32, 0.34)), color) : [...a, '', ...b])
         ],
         prompt: '← → 有变化的日子   Tab 回剪辑台'
       }
@@ -197,7 +198,7 @@ export function director(
     ]
     const content = wide
       ? columnsOf(
-          [title, '', ...list(Math.min(11, height - 2))],
+          [title, '', ...list(Math.min(24, height - 2))],
           height >= 14
             ? [
                 ...detail,
@@ -207,7 +208,7 @@ export function director(
                 ...(selected.size ? [ink('Tab 逐日对照', sky, color)] : [])
               ]
             : detail,
-          30,
+          Math.min(46, stage(width, 30, 0.34)),
           color
         )
       : [

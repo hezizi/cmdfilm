@@ -1,4 +1,5 @@
 import type { Stats } from '../../stats/aggregate.ts'
+import { stage } from '../../render/viewport.ts'
 import { gold, jade, sky, muted, coral, ink, iris } from '../../render/visual.ts'
 import { columnsOf, confirm, meter, missing, move, shuffle, windowed, type Activity } from './ui.ts'
 
@@ -187,7 +188,7 @@ export function survival(stats: Stats, color: boolean, onWin: () => void): Activ
       ink(title, gold, color),
       '',
       scoreline,
-      meter(score, total, 30, color),
+      meter(score, total, stage(Math.max(20, width - 38), 30, 0.6), color),
       '',
       ...seats,
       '',
@@ -195,11 +196,11 @@ export function survival(stats: Stats, color: boolean, onWin: () => void): Activ
     ]
     const content = wide
       ? columnsOf(
-          [ink(index, sky, color), '', ...rows(Math.min(12, height - 2))],
+          [ink(index, sky, color), '', ...rows(Math.min(24, height - 2))],
           height >= 13
             ? [...detail, '', ink('本局最佳  ' + best + ' 天', iris, color), 'n 换局    r 重选']
             : detail,
-          32,
+          Math.min(46, stage(width, 32, 0.34)),
           color
         )
       : [

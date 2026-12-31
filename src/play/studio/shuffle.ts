@@ -1,3 +1,4 @@
+import { stage } from '../../render/viewport.ts'
 import type { Shot, Summary } from '../../stats/aggregate.ts'
 import { dayNumber, night, pad, peak } from '../../stats/calendar.ts'
 import { gold, ink, jade, muted, sky } from '../../render/visual.ts'
@@ -110,7 +111,7 @@ export function screening(data: Summary, reel: readonly Shot[], color: boolean):
       if (flipped) return { ...dates.page(width), prompt: '← → 换日   Enter 翻回   Esc 返回' }
       const card = deck[index]!
       const day = data.stats.days.find((d) => d.date === card.date)!
-      const span = Math.min(48, width)
+      const span = stage(width, 48, 0.6)
       const names = [...day.names]
         .sort((a, b) => b[1] - a[1])
         .slice(0, 2)
