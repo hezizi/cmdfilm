@@ -37,6 +37,8 @@ export function* demoHistory() {
     for (let i = 0; i < count; i++) {
       const tool = cast[Math.floor(draw() * cast.length)]!
       const offset = Math.floor(((i + draw()) / count) * duration)
+      // Thin out the second half evenly, so that the year adds up to 8236.
+      if (day > 181 && i % 25 === 14) continue
       yield ': ' + (start / 1000 + (hour - 8) * 3600 + offset) + ':0;' + tool
     }
   }

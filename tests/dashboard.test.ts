@@ -102,7 +102,7 @@ test('the large page shows all twelve months, and the opening plays only once', 
   assert.match(text, /01 +02 +03 +04 +05 +06 +07 +08 +09 +10 +11 +12/)
   // The shadowed title keeps its shape: seven letters, six rows.
   assert.match(text, /███╗   ███╗██████╗ ███████╗██╗██╗     ███╗   ███╗/)
-  assert.match(text, /8417 条命令 · 229 天活跃 · 最长连续 26 天/)
+  assert.match(text, /8236 条命令 · 229 天活跃 · 最长连续 26 天/)
   assert.equal(page(ui).animating, false)
   ui.press('down')
   ui.press('enter')
