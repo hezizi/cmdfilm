@@ -14,7 +14,12 @@ export interface HistoryFile {
 }
 export type HistoryInput =
   | HistoryLines
-  | { files: AsyncIterable<HistoryFile>; diagnostics: { unreadable: number } }
+  | {
+      files: AsyncIterable<HistoryFile>
+      diagnostics: { unreadable: number }
+      installed?: (name: string) => boolean
+      folder?: (path: string) => boolean
+    }
 
 function record(body: string, seconds?: number): Decoded {
   if (!body.trim()) return { kind: 'broken' }

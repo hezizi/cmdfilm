@@ -1,53 +1,42 @@
 import { decode, type Format, type HistoryInput } from './formats.ts'
 import { recognizeAi, type AiCall } from './ai.ts'
 
-const known = new Set([
-  'git',
-  'dir',
-  'cls',
-  'type',
-  'where',
-  'get-childitem',
-  'set-location',
-  'get-content',
-  'dotnet',
-  'cd',
-  'ls',
-  'npm',
-  'pnpm',
-  'yarn',
-  'bun',
-  'node',
-  'docker',
-  'vim',
-  'nvim',
-  'ssh',
-  'pwd',
-  'echo',
-  'cat',
-  'rg',
-  'grep',
-  'open',
-  'mkdir',
-  'rm',
-  'cp',
-  'mv',
-  'touch',
-  'clear',
-  'code',
-  'brew',
-  'npx',
-  'python',
-  'python3',
-  'cargo',
-  'go',
-  'make',
-  'curl',
-  'cmdfilm',
-  'claude',
-  'codex',
-  'gemini'
-])
+// Public names only, at most 14 characters so that every screen can fit them.
+// Anything else needs to be installed on this machine to be named.
+const known = new Set(
+  `
+  cd ls pwd echo cat clear exit history source export alias unalias type which where command env
+  set unset eval exec printf test time sleep date cal man tldr whoami uname hostname uptime
+  ll la lc l mkdir rmdir rm cp mv touch ln find fd tree du df stat file less more head tail wc sort
+  uniq cut tr sed awk grep egrep rg ag ack fzf xargs tee diff patch bat eza exa lsd z zoxide
+  chmod chown chgrp sudo su doas ps kill killall pkill top htop btop lsof free watch nohup jobs
+  fg bg crontab systemctl journalctl service launchctl open xdg-open pbcopy pbpaste defaults say
+  caffeinate diskutil hdiutil osascript mdfind sw_vers softwareupdate xcrun xcodebuild
+  xcode-select tar zip unzip gzip gunzip xz zstd 7z shasum sha256sum md5 md5sum base64 openssl gpg
+  xxd ssh scp sftp rsync ssh-keygen ssh-add ssh-copy-id curl wget http ping traceroute dig
+  nslookup host nc telnet netstat ss ifconfig ip networksetup nmap mtr
+  bash zsh fish sh tmux screen zellij vim nvim vi nano emacs hx micro code cursor zed subl idea
+  git gh glab hub lazygit gitui tig svn hg gst ga gaa gb gc gca gcm gcmsg gco gd gf gl glog gm gp
+  node npm npx pnpm pnpx yarn bun bunx deno corepack nvm fnm volta n tsc tsx ts-node vite vitest
+  jest eslint prettier next nuxt turbo nx vercel netlify wrangler firebase supabase
+  python python3 pip pip3 pipx uv uvx poetry pdm conda mamba pyenv pytest ruff black mypy jupyter
+  ipython django-admin go gofmt cargo rustc rustup java javac mvn gradle gradlew kotlin scala sbt
+  ruby gem bundle rails rake rbenv php composer artisan perl lua luajit swift swiftc pod flutter
+  dart dotnet gcc g++ clang clang++ cc make cmake ninja meson bazel just task gdb lldb valgrind
+  strace zig ghc cabal stack elixir mix iex erl julia Rscript
+  docker docker-compose podman colima orb kubectl k9s helm minikube kind k3d terraform tofu
+  ansible vagrant packer pulumi aws gcloud az doctl flyctl heroku
+  mysql psql sqlite3 redis-cli mongosh jq yq ffmpeg ffprobe magick convert pandoc yt-dlp ollama
+  brew apt apt-get dpkg yum dnf rpm pacman yay paru zypper apk snap flatpak nix nixos-rebuild port
+  mise asdf direnv starship chezmoi stow neofetch fastfetch figlet cowsay sl omz atuin
+  dir cls copy move del ren md rd ipconfig tasklist taskkill winget scoop choco wsl explorer
+  notepad powershell pwsh get-childitem set-location get-content get-process get-command get-help
+  select-string remove-item copy-item move-item new-item start-process
+  claude codex gemini pi opencode cline grok omp agy cmdfilm
+  `
+    .trim()
+    .split(/\s+/)
+)
 
 export interface SafeEvent {
   order: number
@@ -133,10 +122,25 @@ function executable(words: string[]) {
     index++
   const file = words[index] ?? ''
   const name = /[$*?~{}[\]]/.test(file) ? '' : file.slice(file.lastIndexOf('/') + 1)
-  return { name, args: words.slice(index + 1) }
+  return { name, args: words.slice(index + 1), bare: name === file }
 }
 
-function classifyRecord(body: string, format: Format): Pick<SafeEvent, 'command' | 'ai'> {
+type Lookup = (value: string) => boolean
+
+// Zsh, Fish and Bash can change folder when only its path is typed. A path without a
+// trailing slash could also be a script, so it has to be confirmed.
+function jumps([path = '', ...rest]: string[], folder: Lookup) {
+  if (rest.length || /[$*?{}[\]]/.test(path)) return false
+  if (/^(?:~|-|\.{2,}|(?:\.\.\/)+\.\.|.*\/)$/.test(path)) return true
+  return path.includes('/') && folder(path)
+}
+
+function classifyRecord(
+  body: string,
+  format: Format,
+  installed: Lookup,
+  folder: Lookup
+): Pick<SafeEvent, 'command' | 'ai'> {
   const windows = format === 'cmd' || format === 'powershell'
   if (windows) {
     if (format === 'powershell') body = body.replace(/^\s*&\s+/, '')
@@ -147,10 +151,11 @@ function classifyRecord(body: string, format: Format): Pick<SafeEvent, 'command'
   if (windows) {
     for (const call of calls) call.name = call.name.toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, '')
   }
-  const name = calls[0]?.name
+  if (!windows && groups[0] && jumps(groups[0], folder)) return { command: 'cd', ai: [] }
+  const { name = '', bare = false } = calls[0] ?? {}
   const ai = nested ? [] : calls.flatMap(recognizeAi)
-  const safe =
-    name && (known.has(name) || (!nested && name === 'pi' && recognizeAi(calls[0]!).length))
+  // A typed path may point at a private script that shares its name with an installed command.
+  const safe = known.has(name) || (bare && /^[a-z\d][\w.+-]{0,13}$/i.test(name) && installed(name))
   return { command: safe ? name : null, ai }
 }
 
@@ -162,6 +167,8 @@ export async function scanHistory(
     unreadable: 0, sources: [], dated: 0, undated: 0, broken: 0, first: null, last: null
   }
   let order = 0
+  const none = () => false
+  const { installed = none, folder = none } = 'files' in input ? input : {}
   const files = 'files' in input ? input.files : [{ format: 'zsh' as const, lines: input }]
   for await (const file of files) {
     const source = { format: file.format, dated: 0, undated: 0, broken: 0 }
@@ -176,7 +183,7 @@ export async function scanHistory(
         stats.first = Math.min(stats.first ?? seconds, seconds)
         stats.last = Math.max(stats.last ?? seconds, seconds)
       }
-      emit({ order, seconds, ...classifyRecord(row.body, file.format) }, stats.sources.length - 1)
+      emit({ order, seconds, ...classifyRecord(row.body, file.format, installed, folder) }, stats.sources.length - 1)
     }
   }
   if ('files' in input) stats.unreadable = input.diagnostics.unreadable

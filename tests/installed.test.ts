@@ -1,0 +1,70 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { homeFolders, installedCommands } from '../src/history/installed.ts'
+
+const commandFile = process.platform === 'win32' ? 'acme.exe' : 'acme'
+
+function bin(t: { after(fn: () => void): void }) {
+  const dir = mkdtempSync(join(tmpdir(), 'cmdfilm-bin-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
+
+test('find files in absolute PATH folders, never folders or the working directory', (t) => {
+  const dir = bin(t)
+  writeFileSync(join(dir, commandFile), '')
+  mkdirSync(join(dir, 'folder'))
+  const installed = installedCommands({ PATH: [join(dir, 'missing'), dir, ''].join(delimiter) })
+  assert.equal(installed('acme'), true)
+  assert.equal(installed('folder'), false)
+  assert.equal(installed('other'), false)
+  assert.equal(installedCommands({ PATH: ':.:src' }, 'linux')('cli'), false)
+  assert.equal(installedCommands({ PATH: '.:tests' }, 'linux')('harness.ts'), false)
+  assert.equal(installedCommands({}, 'linux')('acme'), false)
+})
+
+test('Windows commands drop their extension and case', (t) => {
+  const dir = bin(t)
+  for (const name of ['Acme.EXE', 'tool.cmd', 'notes.txt']) writeFileSync(join(dir, name), '')
+  const installed = installedCommands({ PATH: dir }, 'win32')
+  assert.equal(installed('acme'), true)
+  assert.equal(installed('tool'), true)
+  assert.equal(installed('notes'), false)
+})
+
+test('the packaged CLI names installed commands privately but never in the share view', (t) => {
+  const dir = bin(t)
+  const file = join(dir, 'log')
+  writeFileSync(join(dir, commandFile), '')
+  writeFileSync(file, ': 1767319200:0;acme SECRET\n: 1767319201:0;missing SECRET\n')
+  const run = (...args: string[]) => {
+    const r = spawnSync(process.execPath, ['dist/cli/main.js', '2026', '-f', file, ...args], {
+      env: { HOME: dir, PATH: dir, TZ: 'UTC' },
+      encoding: 'utf8'
+    })
+    assert.equal(r.status, 0, r.stderr)
+    assert.doesNotMatch(r.stdout, /SECRET|missing/)
+    return r.stdout
+  }
+  assert.match(run('--top', '5'), /acme +1 条[^]*其他 1 条/)
+  assert.doesNotMatch(run('--share'), /acme/)
+})
+
+test('only folders inside the home folder are confirmed', (t) => {
+  const home = bin(t)
+  mkdirSync(join(home, 'work/app'), { recursive: true })
+  writeFileSync(join(home, 'work/run'), '')
+  const folder = homeFolders({ HOME: home })
+  assert.equal(folder('work/app'), true)
+  assert.equal(folder('~/work/app'), true)
+  assert.equal(folder(join(home, 'work/app')), true)
+  assert.equal(folder('work/run'), false)
+  assert.equal(folder('work/missing'), false)
+  assert.equal(folder('work/../../' + home.split('/').at(-1)), false)
+  assert.equal(folder(tmpdir()), false)
+  assert.equal(homeFolders({})('work/app'), false)
+})

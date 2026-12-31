@@ -23,7 +23,7 @@ test('count the leading executable once, dropping wrappers and paths', async () 
     ],
     (e) => names.push(e.command)
   )
-  assert.deepEqual(names, ['git', 'pnpm', 'node', 'echo', null, null, null])
+  assert.deepEqual(names, ['git', 'pnpm', 'node', 'echo', null, 'pi', null])
 })
 
 test('known main commands still count when later arguments require shell evaluation', async () => {
@@ -70,4 +70,102 @@ test('F04: only safe fields leave the history boundary', async () => {
   assert.equal(quality.undated, 3)
   assert.equal(events[0]?.command, null)
   assert.equal(events.at(-1)?.command, null)
+})
+
+test('everyday commands are recognised without looking at this machine', async () => {
+  const lines = [
+    'which node',
+    'fnm use 24',
+    'sudo apt update',
+    'kubectl get pods',
+    'terraform plan',
+    'gh pr list',
+    'uv run main.py',
+    'tmux attach',
+    'find . -name x',
+    'docker-compose up',
+    'll',
+    'lc',
+    'opencode',
+    'cline',
+    'grok'
+  ]
+  const names: (string | null)[] = []
+  await scanHistory(lines, (e) => names.push(e.command))
+  assert.deepEqual(
+    names,
+    lines.map((l) => l.split(' ')[0])
+  )
+})
+
+test('an installed command is named only when typed bare, short and printable', async () => {
+  const asked: string[] = []
+  const installed = (name: string) => {
+    asked.push(name)
+    return name !== 'typo'
+  }
+  async function* files() {
+    yield {
+      format: 'zsh' as const,
+      lines: [
+        'acme --token SECRET',
+        'typo',
+        './acme',
+        '/PRIVATE/acme',
+        'a-very-long-private-name',
+        'ac\x1bme',
+        '密码',
+        'git status'
+      ]
+    }
+  }
+  const names: (string | null)[] = []
+  await scanHistory({ files: files(), diagnostics: { unreadable: 0 }, installed }, (e) =>
+    names.push(e.command)
+  )
+  assert.deepEqual(names, ['acme', null, null, null, null, null, null, 'git'])
+  assert.deepEqual(asked, ['acme', 'typo'])
+})
+
+test('typing a folder counts as cd, while a possible script stays unnamed', async () => {
+  const asked: string[] = []
+  const folder = (path: string) => {
+    asked.push(path)
+    return path === 'Desktop/PRIVATE' || path === '~/PRIVATE/git'
+  }
+  const cases: [string, string | null][] = [
+    ['~', 'cd'],
+    ['..', 'cd'],
+    ['...', 'cd'],
+    ['../..', 'cd'],
+    ['-', 'cd'],
+    ['/PRIVATE/', 'cd'],
+    ['.. && ls', 'cd'],
+    ['Desktop/PRIVATE', 'cd'],
+    ['~/PRIVATE/git', 'cd'],
+    ['bin/PRIVATE', null],
+    ['Desktop/PRIVATE --token SECRET', null],
+    ['PRIVATE', null],
+    ['$PRIVATE/', null],
+    ['.', null]
+  ]
+  async function* files(format: 'zsh' | 'cmd', lines: string[]) {
+    yield { format, lines }
+  }
+  const scan = async (format: 'zsh' | 'cmd', lines: string[]) => {
+    const names: (string | null)[] = []
+    const input = { files: files(format, lines), diagnostics: { unreadable: 0 }, folder }
+    await scanHistory(input, (e) => names.push(e.command))
+    return names
+  }
+  assert.deepEqual(
+    await scan(
+      'zsh',
+      cases.map(([line]) => line)
+    ),
+    cases.map(([, name]) => name)
+  )
+  assert.deepEqual(asked, ['Desktop/PRIVATE', '~/PRIVATE/git', 'bin/PRIVATE'])
+  // CMD and PowerShell can't change folder this way.
+  assert.deepEqual(await scan('cmd', ['..', 'Desktop/PRIVATE']), [null, null])
 })

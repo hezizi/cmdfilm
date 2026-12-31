@@ -3,6 +3,7 @@ import { constants } from 'node:fs'
 import { posix, resolve, win32 } from 'node:path'
 import { homedir } from 'node:os'
 import { parseShell, type HistoryFile, type Shell } from './formats.ts'
+import { homeFolders, installedCommands } from './installed.ts'
 
 export class HistoryError extends Error {}
 
@@ -168,5 +169,10 @@ async function* discover(
 
 export function openHistory(file?: string, shell?: Shell, env = process.env) {
   const diagnostics = { unreadable: 0 }
-  return { files: discover(file, shell, env, diagnostics), diagnostics }
+  return {
+    files: discover(file, shell, env, diagnostics),
+    diagnostics,
+    installed: installedCommands(env),
+    folder: homeFolders(env)
+  }
 }
