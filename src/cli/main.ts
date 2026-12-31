@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { demoHistory } from './demo.ts'
+import { savePoster } from './export.ts'
 import { parseArgs, help, type Query } from './args.ts'
 import { openHistory, HistoryError } from '../history/source.ts'
 import type { HistoryInput } from '../history/formats.ts'
@@ -33,7 +35,19 @@ export async function runCli(argv: string[], env: Environment): Promise<number> 
     return 0
   }
   try {
-    const data = await aggregate(env.source(q.file, q.shell), q.range, env.calendar)
+    const data = q.demo
+      ? await aggregate(
+          demoHistory(),
+          2026,
+          localCalendar(new Date('2027-01-01T00:00:00Z'), 'Asia/Shanghai')
+        )
+      : await aggregate(env.source(q.file, q.shell), q.range, env.calendar)
+    if (q.exportPng) {
+      const result = savePoster(data, q.output)
+      if (result.ok) env.out(result.message + '\n')
+      else env.err(result.message + '\n')
+      return result.ok ? 0 : 1
+    }
     const color = q.color && !process.env.NO_COLOR
     const interactive = q.interactive || q.play
     if (
@@ -48,6 +62,7 @@ export async function runCli(argv: string[], env: Environment): Promise<number> 
       if (status !== 'static') return status
     }
     const report = buildView(data, q)
+    if (q.demo) report.title = '演示 · 虚构数据  /  ' + report.title
     env.out(
       !interactive && !q.plain && env.width && env.width >= 24 && env.terminal?.term !== 'dumb'
         ? renderTerminal(report, env.width, color)

@@ -53,3 +53,23 @@ test('interactive mode falls back to text and rejects competing views before rea
     assert.deepEqual(await cli([...command, '-i']), await cli(command))
   }
 })
+
+test('demo is deterministic and cannot combine with real history sources', async () => {
+  const sample = await cli(['--demo'], true)
+  assert.equal(sample.code, 0)
+  assert.equal(sample.reads, 0)
+  assert.match(sample.out, /演示 · 虚构数据[\s\S]*年度关键词/)
+  assert.match(sample.out, /反超/)
+  assert.deepEqual(sample, await cli(['--demo', '--plain'], true))
+  for (const args of [
+    ['--file', 'PRIVATE'],
+    ['--shell', 'bash'],
+    ['--all'],
+    ['2026'],
+    ['--export', 'png']
+  ]) {
+    const r = await cli(['--demo', ...args], true)
+    assert.equal(r.code, 2)
+    assert.equal(r.reads, 0)
+  }
+})

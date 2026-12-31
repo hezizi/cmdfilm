@@ -7,6 +7,10 @@ export interface Query {
   range: Range
   view: 'annual' | 'summary' | 'share' | 'heatmap' | 'ai' | 'top' | 'doctor' | 'help' | 'version'
   file?: string
+  demo: boolean
+  exportPng: boolean
+  output?: string
+  noMotion: boolean
   plain: boolean
   play: boolean
   interactive: boolean
@@ -19,9 +23,11 @@ Every command tells a story.
 
   cmdfilm [年份] [选项]
   cmdfilm                今天、本月、今年
+  cmdfilm --demo         放映虚构年报，不读取本机历史
   cmdfilm -i             进入探索首页，方向键选择，回车进入
   cmdfilm 2026           查看年度报告
   cmdfilm 2026 -p        逐幕放映，空格继续，? 帮助，q 退出
+  cmdfilm 2026 --export png -o year.png
 
 时间范围
       --today            仅今天
@@ -30,9 +36,11 @@ Every command tells a story.
 
 独立视图
   -i, --interactive      探索日历、排行、AI 与年报，默认今年
-  -p, --play             互动放映，m 打开探索，空格可跳过猜题
+  -p, --play             互动放映，v 自动，g 竞猜，? 帮助
   -t, --top <n>          常用命令排行，默认今年
   -s, --share            公开截图摘要
+      --export png       保存年度纪念图，默认 cmdfilm-年份.png
+  -o, --output <path>    指定 PNG 文件名，不覆盖已有文件
       --ai               AI 搭档与调用记录
       --heatmap          年度活动日历
       --doctor           历史文件诊断
@@ -40,6 +48,7 @@ Every command tells a story.
 通用选项
   -f, --file <path>      只读取指定文件
       --shell <名称>     zsh、bash、fish、powershell（pwsh）、cmd
+      --no-motion        关闭放映动效
       --no-color         关闭颜色
       --plain            纯文本
   -h, --help             使用帮助
@@ -64,11 +73,15 @@ export function parseArgs(args: string[], currentYear: number): Query {
       shell: { type: 'string' },
       file: { type: 'string', short: 'f' },
       plain: { type: 'boolean' },
+      demo: { type: 'boolean' },
       interactive: { type: 'boolean', short: 'i' },
       play: { type: 'boolean', short: 'p' },
+      export: { type: 'string' },
+      output: { type: 'string', short: 'o' },
       share: { type: 'boolean', short: 's' },
       ai: { type: 'boolean' },
       heatmap: { type: 'boolean' },
+      'no-motion': { type: 'boolean' },
       'no-color': { type: 'boolean' },
       today: { type: 'boolean' },
       year: { type: 'boolean' },
@@ -79,6 +92,15 @@ export function parseArgs(args: string[], currentYear: number): Query {
       version: { type: 'boolean', short: 'v' }
     }
   })
+  if (v.export !== undefined) {
+    if (v.export !== 'png') throw new Error()
+    v.share = true
+  }
+  if (
+    v.output !== undefined &&
+    (!v.export || !/\.png$/i.test(v.output) || /[\x00-\x1f]/.test(v.output))
+  )
+    throw new Error()
   const shell = parseShell(v.shell)
   if (v.shell !== undefined && !shell) throw new Error()
   const flags = tokens.filter((t) => t.kind === 'option')
@@ -99,8 +121,13 @@ export function parseArgs(args: string[], currentYear: number): Query {
     v.doctor && 'doctor',
     v.top && 'top'
   ] as const
-  if (views.filter(Boolean).length + Number(!!v.play) + Number(!!v.interactive) > 1) throw new Error()
+  if (views.filter(Boolean).length + Number(!!v.play) + Number(!!v.interactive) > 1)
+    throw new Error()
   const view = views.find(Boolean)
+  if (v.demo) {
+    if (view || ranges || v.file !== undefined || v.shell !== undefined) throw new Error()
+    v.play = !v.interactive
+  }
   const range = v.today
     ? 'today'
     : v.all
@@ -111,10 +138,14 @@ export function parseArgs(args: string[], currentYear: number): Query {
           ? currentYear
           : 'overview'
   return {
+    demo: Boolean(v.demo),
+    noMotion: Boolean(v['no-motion']),
     play: Boolean(v.play),
     interactive: Boolean(v.interactive),
-    range,
+    range: v.demo ? 2026 : range,
     file: v.file,
+    exportPng: v.export === 'png',
+    output: v.output,
     shell,
     color: !v['no-color'],
     plain: Boolean(v.plain),
