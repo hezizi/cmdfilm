@@ -8,7 +8,7 @@ export type Summary = Awaited<ReturnType<typeof aggregate>>
 export type Stats = Summary['stats']
 type When = ReturnType<ReturnType<typeof localCalendar>['at']>
 type Endpoint = { seconds: number; command: string | null; date: string; time: string }
-type Day = { date: string; count: number; names: Set<string>; first: Endpoint; last: Endpoint }
+type Day = { date: string; count: number; names: Map<string, number>; first: Endpoint; last: Endpoint }
 type Command = { name: string; count: number; dates: Set<string>; months: number[] }
 
 export function percent(n: number, total: number) {
@@ -59,7 +59,7 @@ function buckets() {
     const day = dates.get(date) ?? {
       date,
       count: 0,
-      names: new Set<string>(),
+      names: new Map<string, number>(),
       first: point,
       last: point
     }
@@ -67,7 +67,7 @@ function buckets() {
     // Arrival order breaks ties for equal timestamps.
     if (seconds < day.first.seconds) day.first = point
     if (seconds >= day.last.seconds) day.last = point
-    if (command) day.names.add(command)
+    if (command) day.names.set(command, (day.names.get(command) ?? 0) + 1)
     dates.set(date, day)
   }
 
