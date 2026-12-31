@@ -37,16 +37,15 @@ test('a management command cannot be promoted by trailing task flags', async () 
     'claude mcp add demo --print',
     'pi install demo --mode json',
     'pi --mode json install demo',
-    'gemini --delete-session 1',
-    'pi -- --print fake'
+    'gemini --delete-session 1'
   ]
   assert.equal((await aggregate(queries, 'all', cal)).ai.total, 0)
   const regular = await aggregate(
-    ['claude -- -p', 'codex -- --help', 'gemini -p "help"'],
+    ['claude -- -p', 'codex -- --help', 'gemini -p "help"', 'pi -- --print fake'],
     'all',
     cal
   )
-  assert.deepEqual(regular.ai.modes, { interactive: 2, resume: 0, task: 1, review: 0 })
+  assert.deepEqual(regular.ai.modes, { interactive: 3, resume: 0, task: 1, review: 0 })
 })
 
 test('simple compound calls and management verbs survive physical line breaks', async () => {
@@ -111,7 +110,6 @@ test('F05: four supported tools, one call per simple segment, fixed priority', a
 
 test('F05: no false triggers for metadata, scripts or nested commands', async () => {
   const lines = [
-    'pi',
     'pi --mode rpc',
     'pi -p',
     'codex --version',
@@ -153,4 +151,75 @@ test('union of dates, companion ranking, ties and optional interlude', async () 
   assert.match(yes.out, /Claude Code　2 条[^\n]*\n交互 1 · 恢复 0 · 单次 1 · 审查 0/)
   assert.match(yes.out, /Codex　1 条[^\n]*\n交互 0 · 恢复 1 · 单次 0 · 审查 0/)
   assert.ok(!yes.out.includes('FICTIONAL'))
+})
+
+test('each newer tool follows its own command line', async () => {
+  const cases: [string, string | null][] = [
+    ['pi', 'interactive'],
+    ['pi "explain this"', 'interactive'],
+    ['pi --thinking high --tools list', 'interactive'],
+    ['pi -c', 'resume'],
+    ['pi --resume', 'resume'],
+    ['pi --session SESSION', 'resume'],
+    ['pi -p "test" -c', 'task'],
+    ['pi update', null],
+    ['pi mcp list', null],
+    ['opencode', 'interactive'],
+    ['opencode .', 'interactive'],
+    ['opencode -p "draft"', 'interactive'],
+    ['opencode mini', 'interactive'],
+    ['opencode --continue', 'resume'],
+    ['opencode -s SESSION', 'resume'],
+    ['opencode run "test"', 'task'],
+    ['opencode run -c "test"', 'task'],
+    ['opencode auth login', null],
+    ['opencode serve --port 4096', null],
+    ['opencode upgrade', null],
+    ['opencode -v', null],
+    ['cline', 'interactive'],
+    ['cline -p', 'interactive'],
+    ['cline -v', 'interactive'],
+    ['cline -i "test"', 'interactive'],
+    ['cline -m example -P demo', 'interactive'],
+    ['cline "test"', 'task'],
+    ['cline --plan "test"', 'task'],
+    ['cline --id SESSION', 'resume'],
+    ['cline auth', null],
+    ['cline history', null],
+    ['cline --kanban', null],
+    ['cline --acp', null],
+    ['grok', 'interactive'],
+    ['grok "test"', 'interactive'],
+    ['grok -p "test"', 'task'],
+    ['grok -c', 'resume'],
+    ['grok -r SESSION', 'resume'],
+    ['grok login', null],
+    ['grok sessions list', null],
+    ['grok agent stdio', null],
+    ['omp', 'interactive'],
+    ['omp "test"', 'interactive'],
+    ['omp --preset update "test"', 'interactive'],
+    ['omp -c', 'resume'],
+    ['omp --restore SESSION', 'resume'],
+    ['omp -p "test"', 'task'],
+    ['omp commit', 'task'],
+    ['omp --mode rpc-ui', null],
+    ['omp --mode acp', null],
+    ['omp --profile work --alias omp-work', null],
+    ['omp stats', null],
+    ['omp git', null],
+    ['agy', 'interactive'],
+    ['agy -i "update"', 'interactive'],
+    ['agy -c', 'resume'],
+    ['agy --conversation SESSION', 'resume'],
+    ['agy -p "test"', 'task'],
+    ['agy --prompt "test"', 'task'],
+    ['agy changelog', null],
+    ['agy remote-control status', null]
+  ]
+  for (const [line, mode] of cases) {
+    const { ai } = await aggregate([line], 'all', cal)
+    const found = Object.entries(ai.modes).filter(([, n]) => n)
+    assert.deepEqual(found, mode ? [[mode, 1]] : [], line)
+  }
 })

@@ -66,7 +66,8 @@ export function buildView(data: Summary, q: Query): Report {
     return single(title, {
       lines: [
         '未发现可识别的 AI 调用记录。',
-        '支持 Codex、Claude Code、Gemini CLI、Pi。',
+        '支持 Codex、Claude Code、Gemini CLI、Antigravity、',
+        'Pi、Oh My Pi、OpenCode、Cline、Grok。',
         qualityLine(data)
       ]
     })
