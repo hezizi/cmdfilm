@@ -1,9 +1,29 @@
+import { stripVTControlCharacters } from 'node:util'
 import type { Bar, Report } from '../render/text.ts'
-import { calendarRows, gold, ink, legendText, panelRows, wrap } from '../render/terminal.ts'
+import {
+  columns,
+  calendarRows,
+  gold,
+  ink,
+  legendText,
+  panelRows,
+  wrap
+} from '../render/terminal.ts'
 
+import {
+  constellation,
+  titleCard,
+  rewind,
+  keywordCard,
+  duel,
+  credits,
+  strip,
+  center
+} from './scenes.ts'
+import type { Portrait } from '../report/portrait.ts'
 import { histogram, theme, muted } from '../render/visual.ts'
 
-type Frame = (fraction: number, cursor?: number) => string[]
+type Frame = (fraction: number, cursor?: number, variant?: number, score?: string) => string[]
 export interface Screen {
   id: string
   title: string
@@ -12,7 +32,11 @@ export interface Screen {
   offset: number
   page: number
   pages: number
-  effect?: 'calendar' | 'bars'
+  effect?: 'calendar' | 'bars' | 'count' | 'reveal' | 'panorama' | 'roll'
+  scene?: 'rewind' | 'duel' | 'credits' | 'keyword' | 'bookend' | 'constellation'
+  moments?: number[]
+  steps?: number
+  variants?: number
   lines: Frame
   plot?: { size: number; peak: number }
 }
@@ -43,7 +67,25 @@ function numerals(value: string, tone: number, color: boolean) {
   return Array.from({ length: 5 }, (_, i) => ink(glyphs.map((g) => g[i]).join('  '), tone, color))
 }
 
-function cover(title: string, color: boolean): Screen {
+// Keep a constant footprint while each phrase is being typed.
+function reveal(lines: string[], fraction: number, accent: number, color: boolean) {
+  if (fraction >= 1) return lines
+  const raw = lines.map(stripVTControlCharacters)
+  let remaining = Math.ceil(raw.join('').length * fraction)
+  return raw.map((line) => {
+    const visible = line.slice(0, Math.max(0, remaining))
+    remaining -= line.length
+    const space = columns(line) - columns(visible)
+    return (
+      visible +
+      (space && remaining < 0 && visible
+        ? ink('▌', accent, color) + ' '.repeat(space - 1)
+        : ' '.repeat(space))
+    )
+  })
+}
+
+function cover(title: string, color: boolean, width: number, height: number, p?: Portrait): Screen {
   const rows = numerals(title.slice(-4), gold, color)
   return {
     id: 'cover',
@@ -53,7 +95,11 @@ function cover(title: string, color: boolean): Screen {
     offset: 0,
     page: 1,
     pages: 1,
-    lines: () => [...rows, '', '行影 · CmdFilm', 'Every command tells a story.']
+    effect: p ? 'panorama' : undefined,
+    lines: (f) =>
+      p
+        ? titleCard(p, rows, width, height, color, f)
+        : [...rows, '', '行影 · CmdFilm', 'Every command tells a story.']
   }
 }
 
@@ -65,7 +111,8 @@ export function layoutScreens(
 ): Screen[] {
   const width = Math.min(88, cols - 4)
   const height = rows - 6
-  const result = [cover(report.title, color)]
+  const profile = report.portrait
+  const result = [cover(report.title, color, width, height, profile)]
   for (const [index, { id, title, panels }] of report.chapters.entries()) {
     const chapter: Screen[] = []
     const [, accent] = theme(id)
@@ -84,6 +131,15 @@ export function layoutScreens(
         })
       }
 
+      if (profile && id === 'closing' && panel === panels.length - 1) {
+        append(
+          (f, _cursor, _variant, score) => credits(profile, width, height, color, f, score),
+          0,
+          'roll'
+        )
+        Object.assign(chapter.at(-1)!, { title: '尾声 · 演职表', scene: 'credits' })
+        continue
+      }
       // Keep weekday rows together, even on a 40×16 screen.
       const heat = p.heat
       if (heat) {
@@ -137,24 +193,128 @@ export function layoutScreens(
       const render = (f: number) => panelRows(p, width, color, f, accent)
       const final = render(1)
       if (
+        profile &&
+        (id === 'opening' || id === 'closing') &&
+        panel === 0 &&
+        final.length + 5 <= height
+      ) {
+        const w = Math.min(58, width)
+        const lines = panelRows(p, w, color, 1, accent)
+        const edge = strip(w, color)
+        if (lines.length + 5 <= height) {
+          append(
+            (f) => [
+              edge,
+              center(
+                ink(
+                  id === 'opening' ? '●  REC   /   01' : '■  CUT   /   ' + profile.total,
+                  accent,
+                  color
+                ),
+                w
+              ),
+              '',
+              ...reveal(lines, f, accent, color).map((l) => center(l, w)),
+              '',
+              edge
+            ],
+            0,
+            'reveal'
+          )
+          chapter.at(-1)!.scene = 'bookend'
+          continue
+        }
+      }
+      if (
         p.spotlight !== undefined &&
         String(p.spotlight).length * 5 - 2 <= width &&
         final.length + 5 <= height
       ) {
-        const rows = numerals(String(p.spotlight), accent, color)
-        if (final.length + 6 <= height) rows.push('')
-        append(() => [...rows, ...final], 0)
+        const total = p.spotlight
+        append(
+          (f) => {
+            const value = Math.floor(total * (1 - Math.pow(1 - f, 3)))
+            const rows = numerals(String(value), accent, color)
+            const pad = ' '.repeat((String(total).length - String(value).length) * 5)
+            if (final.length + 6 <= height) rows.push('')
+            return [
+              ...rows.map((r) => pad + r),
+              ...final.map((line) => (f < 1 ? ' '.repeat(columns(line)) : line))
+            ]
+          },
+          0,
+          'count'
+        )
         continue
       }
       const pages = Math.ceil(final.length / height)
       const size = Math.ceil(final.length / pages)
       for (let offset = 0; offset < final.length; offset += size) {
+        const typing =
+          !p.bars?.length && ['opening', 'transition', 'focus', 'closing', 'cast'].includes(id)
+        const page = final.slice(offset, offset + size)
         append(
-          (f) => (f === 1 ? final : render(f)).slice(offset, offset + size),
+          (f) =>
+            typing
+              ? reveal(page, f, accent, color)
+              : f === 1
+                ? page
+                : render(f).slice(offset, offset + size),
           offset,
-          p.bars?.length ? 'bars' : undefined
+          p.bars?.length ? 'bars' : typing ? 'reveal' : undefined
         )
       }
+    }
+    if (profile) {
+      const extra = (
+        scene: Screen['scene'],
+        label: string,
+        effect: Screen['effect'],
+        lines: Frame,
+        steps?: number,
+        variants?: number
+      ) => {
+        chapter.push({
+          id,
+          title: label,
+          chapter: index + 1,
+          panel: panels.length,
+          offset: 0,
+          page: chapter.length + 1,
+          pages: 0,
+          scene,
+          effect,
+          lines,
+          steps,
+          variants,
+          moments: scene === 'rewind' ? profile.moments : undefined
+        })
+      }
+      if (id === 'overview')
+        extra('keyword', '全景 · 年度关键词', 'panorama', (f) =>
+          keywordCard(profile, width, height, color, f)
+        )
+      if (id === 'calendar')
+        extra(
+          'rewind',
+          '光阴 · 时间回溯',
+          undefined,
+          (_f, i = 0) => rewind(profile, i, width, color),
+          profile.days.length
+        )
+      if (id === 'ai' && profile.partners.some((t) => t.days.filter(Boolean).length > 1))
+        extra('constellation', '幕间 · 相伴星图', 'calendar', (f) =>
+          constellation(profile, width, color, f)
+        )
+      if (id === 'cast' && profile.pairs.length)
+        extra(
+          'duel',
+          '群像 · 命令对决',
+          'bars',
+          (f, i = 0, v = 0) => duel(profile, v, i, width, color, f),
+          13,
+          profile.pairs.length
+        )
     }
     for (const s of chapter) s.pages = chapter.length
     result.push(...chapter)

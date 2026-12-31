@@ -8,9 +8,9 @@ const help = [
   '← / →           上一屏 / 下一屏',
   '↑ / ↓           上一幕 / 下一幕',
   'Home / End      序幕 / 尾声',
-  'r               重播本屏动画',
-  'm               探索首页',
-  'c / a           日历 / AI 搭档',
+  'r 重播本屏   g 竞猜   t 回溯',
+  'm 探索   s 存图   片尾 e 彩蛋',
+  'c 日历   a 搭档   d 对决   v 自动',
   '猜题时 ↑ ↓ 选择，回车揭晓，空格跳过',
   '? / Esc         关闭帮助',
   'q               退出放映'
@@ -22,10 +22,23 @@ export function frame(
   cols: number,
   rows: number,
   color: boolean,
-  elapsed: number
+  elapsed: number,
+  score?: string,
+  auto = false
 ) {
   const screen = list[state.index]!
-  const duration = screen.effect === 'calendar' ? 720 : 480
+  const duration =
+    screen.effect === 'roll'
+      ? 1600
+      : screen.effect === 'panorama'
+        ? 1100
+        : screen.effect === 'reveal'
+          ? 1000
+          : screen.effect === 'count'
+            ? 800
+            : screen.effect === 'calendar'
+              ? 720
+              : 480
   const progress = state.animating ? Math.min(1, elapsed / duration) : 1
   const [icon, accent] = theme(screen.id)
   const chapter = screen.chapter
@@ -33,7 +46,15 @@ export function frame(
     ? '幕 ' + chapter + '/' + list.at(-1)!.chapter + '  ' + screen.page + '/' + screen.pages
     : ''
   const label = state.help ? '?  放映帮助' : (chapter ? icon + '  ' : '') + screen.title
-  const content = state.help ? help : screen.lines(progress, state.cursor)
+  const content = state.help ? help : screen.lines(progress, state.cursor, state.variant, score)
+  // A short shutter opens from the middle, without slicing colored text.
+  if (!state.help && screen.chapter !== 0 && screen.page === 1 && progress < 0.24) {
+    const center = (content.length - 1) / 2
+    const radius = ((progress / 0.24) * content.length) / 2
+    for (const [i, line] of content.entries()) {
+      if (Math.abs(i - center) > radius) content[i] = ' '.repeat(columns(line))
+    }
+  }
   const action = !chapter ? '开始放映' : progress < 1 ? '跳过动画' : '下一屏'
   const branch = screen.plot
     ? '[] 读数'
@@ -44,9 +65,17 @@ export function frame(
         : ''
   const prompt = state.help
     ? 'Esc 返回  ·  q 退出'
-    : state.index === list.length - 1
-      ? '← 回看  ·  m 探索  ·  q 退出'
-      : 'Space ' + action + '  ' + (branch || '? 帮助') + '  m 探索  q 退出'
+    : auto
+      ? '▶ 自动放映   v 暂停   q 退出'
+      : screen.scene === 'credits'
+        ? 's 存图  e 彩蛋  p 重映  q 退出'
+        : screen.scene === 'duel'
+          ? '[ ] 月份  d 换组  Space 继续'
+          : screen.scene === 'rewind'
+            ? '[ ] 换日  t 跳转  c 查看  Space 继续'
+            : !chapter
+              ? 'Space 开映  v 自动  g 竞猜  q 退出'
+              : 'Space ' + action + '  ' + (branch || '? 帮助') + '  m 探索  q 退出'
   const text = drawPage(
     {
       label,

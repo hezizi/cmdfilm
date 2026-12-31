@@ -6,6 +6,7 @@ export interface State {
   help: boolean
   exit: number | null
   cursor?: number
+  variant?: number
 }
 
 export function initial(): State {
@@ -20,6 +21,31 @@ export function navigate(list: Screen[], state: State, key: string): State {
   if (help) return state
 
   const current = list[index]!
+  if (key === 'p' && current.scene === 'credits') return initial()
+  if (key === 't' || (key === 'd' && current.scene !== 'duel')) {
+    const scene = key === 't' ? 'rewind' : 'duel'
+    const target = list.findIndex((s) => s.scene === scene)
+    if (target < 0) return state
+    if (index === target) {
+      const moments = current.moments ?? []
+      return {
+        ...state,
+        cursor: moments.find((i) => i > (state.cursor ?? 0)) ?? 0,
+        animating: false
+      }
+    }
+    return { ...initial(), index: target }
+  }
+  if (current.variants && key === 'd') {
+    return { ...state, variant: ((state.variant ?? 0) + 1) % current.variants, animating: true }
+  }
+  if (current.steps && (key === '[' || key === ']')) {
+    return {
+      ...state,
+      cursor: ((state.cursor ?? 0) + (key === '[' ? -1 : 1) + current.steps) % current.steps,
+      animating: false
+    }
+  }
   if (current.plot && (key === '[' || key === ']')) {
     const { size, peak } = current.plot
     const cursor = ((state.cursor ?? peak) + (key === '[' ? -1 : 1) + size) % size
@@ -32,7 +58,7 @@ export function navigate(list: Screen[], state: State, key: string): State {
     case 'enter':
     case 'return':
     case 'space':
-      if (state.animating) return { ...state, animating: false }
+      if (index !== 0 && state.animating) return { ...state, animating: false }
       next++
       break
     case 'right':
@@ -56,5 +82,11 @@ export function navigate(list: Screen[], state: State, key: string): State {
   }
   const target = list[next]
   if (next === index || !target) return state
-  return { ...state, index: next, cursor: undefined, animating: next > index && !!target.effect }
+  return {
+    ...state,
+    index: next,
+    cursor: undefined,
+    variant: undefined,
+    animating: next > index && !!target.effect
+  }
 }

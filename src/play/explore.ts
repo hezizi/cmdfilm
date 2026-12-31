@@ -1,76 +1,23 @@
+import { quizGame } from './quiz.ts'
+import { dashboard, labels, type Section } from './dashboard.ts'
+import { portrait } from '../report/portrait.ts'
+import { egg } from './scenes.ts'
+import type { Screen } from './screens.ts'
+import { posterName, savePoster } from '../cli/export.ts'
 import type { Query } from '../cli/args.ts'
 import { percent, type Summary } from '../stats/aggregate.ts'
-import { histogram, theme, muted, sky, iris, coral } from '../render/visual.ts'
+import { theme, muted, sky, iris, coral } from '../render/visual.ts'
 import { pad } from '../stats/calendar.ts'
 import { interlude } from '../report/ai.ts'
 import { buildView } from '../report/views.ts'
-import { columns, gold, ink, jade, panelRows } from '../render/terminal.ts'
+import { gold, ink, jade, panelRows } from '../render/terminal.ts'
 import { calendar } from './calendar.ts'
 import type { Page } from './motion.ts'
-
-type Section = 'film' | 'calendar' | 'focus' | 'top' | 'ai' | 'share' | 'doctor'
-const labels: Record<Section, string> = {
-  film: '放映年报',
-  calendar: '探索日历',
-  top: '命令排行榜',
-  ai: '我的 AI 搭档',
-  focus: '最活跃的一天',
-  share: '分享摘要',
-  doctor: '历史诊断'
-}
 
 function choices(items: string[], selected: number, color: boolean) {
   return items.map((item, i) =>
     i === selected ? ink('  ›  ' + item, gold, color) : '     ' + item
   )
-}
-
-function dashboard(
-  data: Summary,
-  menu: Section[],
-  selected: number,
-  started: boolean,
-  width: number,
-  color: boolean
-) {
-  const { stats, range } = data
-  const dated = stats.days.length > 0
-  const summary = dated
-    ? '⌘  ' + stats.total + ' 条命令   ◷  ' + stats.days.length + ' 天活跃'
-    : stats.total
-      ? stats.total + ' 条命令 · 缺少时间戳'
-      : '没有可统计的记录'
-  const lines = [ink(summary, gold, color)]
-  if (range === 'overview' && dated)
-    lines.push('今天 ' + data.daily.total + ' 条 · 本月 ' + data.monthly.total + ' 条')
-  if (!stats.total && !data.from && data.quality.undated) lines.push('缺少时间戳，试试 cmdfilm -i')
-  if (!stats.total && data.from) lines.push('试试 cmdfilm ' + data.from.slice(0, 4) + ' -i')
-  const list = menu.map((id, i) => {
-    const [icon, tone] = theme(id)
-    const label = id === 'film' && started ? '继续放映' : labels[id]
-    const active = i === selected
-    return (
-      ink(active ? ' › ' : '   ', tone, color) +
-      ink(icon, tone, color) +
-      '  ' +
-      ink(label, tone, color && active)
-    )
-  })
-  if (width >= 57 && dated) {
-    const chart = [
-      ink('月度命令量', sky, color),
-      ...histogram(stats.months, 5, 3, color, sky),
-      ink('01       04       07       10    12', muted, color)
-    ]
-    return [
-      ...lines,
-      '',
-      ...list.map(
-        (s, i) => s + ' '.repeat(19 - columns(s)) + ink('│', muted, color) + '  ' + chart[i]
-      )
-    ]
-  }
-  return [...lines, '', ...list]
 }
 
 function modes({ interactive, resume, task, review }: Summary['ai']['modes']) {
@@ -109,67 +56,76 @@ function move(key: string, index: number, size: number) {
   return (index + size + delta) % size
 }
 
-function question(data: Summary, id: string) {
-  const ai = id === 'ai'
-  if (!ai && id !== 'cast') return
-  const items = ai
-    ? data.ai.tools.map((t) => ({ name: t.name, count: t.days }))
-    : data.stats.rank.slice(0, 4)
-  const best = items[0]
-  if (!best || !items[1] || best.count === items[1].count) return
-  return {
-    title: ai ? '哪位 AI 搭档相伴的天数最多？' : '哪条主命令出现得最多？',
-    options: items.map((item) => item.name).sort(),
-    answer: best.name,
-    result: best.name + ' · ' + best.count + (ai ? ' 天' : ' 次'),
-    selected: 0,
-    revealed: false
-  }
-}
-
-export function explorer(data: Summary, query: Query, color: boolean) {
+export function explorer(
+  data: Summary,
+  query: Query,
+  color: boolean,
+  profile = data.stats.days.length ? portrait(data) : undefined
+) {
   const { stats, year, range } = data
   const dated = stats.days.length > 0
-  const scope = range === 'all' ? '全部历史' : year
+  const scope = query.demo ? '演示 ' + year : range === 'all' ? '全部历史' : year
   const menu: Section[] = dated
     ? ['film', 'calendar', 'top', 'ai', 'focus', 'share', 'doctor']
     : stats.total
       ? ['top', 'ai', 'doctor']
       : ['doctor']
   const dates = calendar(stats, year, color)
-  const viewed = new Set<string>()
-  let quiz: ReturnType<typeof question>
+  const game = quizGame(data)
+  let bonus = false
   let mode: Section | 'menu' = query.interactive ? 'menu' : 'film'
   let back: 'menu' | 'film' = 'menu'
   let started = !query.interactive
   const partners = ['全部调用统计', ...data.ai.tools.map((t) => t.name + '  ·  ' + t.count + ' 次')]
   let partner = 0
   let picking = false
+  const filename = query.demo ? 'cmdfilm-demo-' + year + '.png' : posterName(year)
+  let save: 'confirm' | { ok: boolean; message: string } | undefined
   let selected = 0
   let offset = 0
   let limit = 0
   let step = 1
 
-  function arrive(id: string) {
-    if (viewed.has(id)) return
-    viewed.add(id)
-    quiz = question(data, id)
-  }
-
-  function press(key: string) {
+  function press(key: string, screen?: Screen, cursor = 0) {
     const enter = key === 'enter' || key === 'return'
-    if (quiz) {
-      if (key === 'escape' || key === 'space' || key === 'right' || (enter && quiz.revealed))
-        quiz = undefined
-      else if (enter) quiz.revealed = true
-      else if (!quiz.revealed) quiz.selected = move(key, quiz.selected, quiz.options.length)
+    if (bonus) {
+      if (enter || key === 'escape' || key === 'e' || key === 'space') bonus = false
+      return true
+    }
+    if (game.complete()) {
+      if (enter || key === 'escape' || key === 'space') game.close()
+      return true
+    }
+    if (save) {
+      if (key === 'escape') save = undefined
+      else if (enter)
+        save = save === 'confirm' ? savePoster(data, query.demo ? filename : undefined) : undefined
+      return true
+    }
+    if (mode === 'share' && key === 's') {
+      save = 'confirm'
       return true
     }
     if (mode === 'film') {
+      if (game.press(key)) return true
+      if (key === 's') {
+        save = 'confirm'
+        return true
+      }
+      if (screen?.scene === 'credits') {
+        if (key === 'e') {
+          bonus = true
+          return true
+        }
+        if (key === 'p') {
+          game.reset()
+          return false
+        }
+      }
       back = 'film'
       if (key === 'm' || (query.interactive && key === 'escape')) mode = 'menu'
       else if (key === 'c') {
-        dates.open(false)
+        dates.open(false, screen?.scene === 'rewind' ? profile?.days[cursor]?.date : undefined)
         mode = 'calendar'
       } else if (key === 'a') {
         mode = 'ai'
@@ -209,6 +165,25 @@ export function explorer(data: Summary, query: Query, color: boolean) {
   }
 
   function page(width: number, height: number): Page | undefined {
+    if (bonus && profile)
+      return {
+        label: '✦  片尾彩蛋',
+        page: scope,
+        content: egg(profile, Math.min(50, width), color),
+        prompt: 'Esc 返回  ·  q 退出'
+      }
+    if (game.complete())
+      return {
+        label: '◇  年度竞猜',
+        page: scope,
+        content: [
+          ink(game.score() ? '猜中   ' + game.score() : '暂无已作答的题目', jade, color),
+          '',
+          '本轮结束'
+        ],
+        prompt: 'Enter 返回  ·  q 退出'
+      }
+    const quiz = game.question()
     if (quiz) {
       const correct = quiz.options[quiz.selected] === quiz.answer
       return {
@@ -216,7 +191,7 @@ export function explorer(data: Summary, query: Query, color: boolean) {
         accent: iris,
         page: scope,
         content: [
-          quiz.title,
+          ink(quiz.title, iris, color),
           '',
           ...(quiz.revealed
             ? [
@@ -228,11 +203,28 @@ export function explorer(data: Summary, query: Query, color: boolean) {
         prompt: quiz.revealed ? 'Enter 继续放映' : '↑ ↓ 选择  Enter 揭晓  Space 跳过'
       }
     }
+    if (save)
+      return {
+        label: '↗  年度纪念图',
+        page: scope,
+        accent: jade,
+        content:
+          save === 'confirm'
+            ? [
+                filename,
+                '1080 × 1350  ·  PNG',
+                '',
+                '命令量、活跃日、最长连续、AI 天数',
+                '保存到当前目录，不覆盖已有文件。'
+              ]
+            : [ink(save.message, save.ok ? jade : coral, color)],
+        prompt: save === 'confirm' ? 'Enter 保存  Esc 取消' : 'Enter 返回'
+      }
     if (mode === 'film') return
     if (mode === 'menu') {
-      const lines = dashboard(data, menu, selected, started, width, color)
+      const lines = dashboard(data, profile, menu, selected, started, width, height, color)
       return {
-        label: '◈  行影 · 探索',
+        label: '◈  行影 · 探索' + (profile && width < 59 ? ' · ' + profile.word : ''),
         accent: theme(menu[selected]!)[1],
         page: scope,
         content: lines,
@@ -284,9 +276,20 @@ export function explorer(data: Summary, query: Query, color: boolean) {
       label: icon + '  ' + (mode === 'share' ? '行影 · CmdFilm' : labels[mode]),
       page: scope + (limit ? '  ' + (offset / step + 1) + '/' + (limit / step + 1) : ''),
       content: lines.slice(offset, offset + step),
-      prompt: limit ? '← → 翻页  Esc 返回' : 'Esc 返回  ·  q 退出',
+      prompt:
+        mode === 'share'
+          ? (limit ? '← → 翻页  ' : '') + 's 保存 PNG  Esc 返回'
+          : limit
+            ? '← → 翻页  Esc 返回'
+            : 'Esc 返回  ·  q 退出',
       accent
     }
   }
-  return { press, page, arrive, sharing: () => mode === 'share' }
+  return {
+    press,
+    page,
+    arrive: game.arrive,
+    score: game.score,
+    sharing: () => mode === 'share' || !!save
+  }
 }

@@ -111,3 +111,31 @@ test('monthly and hourly plots expose every count, wrap around and reset across 
     }
   }
 })
+
+test('reveal, shutter and counter end on the exact static frame and can be skipped', async () => {
+  const { frame } = await import('../src/play/motion.ts')
+  const list = layoutScreens(
+    buildAnnualReport(await aggregate(fixture('annual'), 2026, cal)),
+    80,
+    24,
+    false
+  )
+  for (const [id, effect] of [
+    ['overview', 'count'],
+    ['closing', 'reveal']
+  ] as const) {
+    const index = list.findIndex((s) => s.id === id)
+    assert.equal(list[index]!.effect, effect)
+    const state = { ...initial(), index, animating: true }
+    const start = frame(list, state, 80, 24, false, 0)
+    const mid = frame(list, state, 80, 24, false, 500)
+    const end = frame(list, state, 80, 24, false, 1000)
+    assert.notEqual(start.text, mid.text)
+    assert.notEqual(mid.text, end.text)
+    assert.ok(end.done)
+    const skipped = navigate(list, state, 'space')
+    assert.equal(skipped.index, index)
+    assert.deepEqual(frame(list, skipped, 80, 24, false, 0), end)
+    assert.equal(navigate(list, skipped, 'r').animating, true)
+  }
+})

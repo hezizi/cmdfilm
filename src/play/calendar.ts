@@ -13,8 +13,9 @@ export function calendar(stats: Stats, year: string, color: boolean) {
   let cursor = active.at(-1) ?? first
   let detail = false
 
-  function open(highlight: boolean) {
-    detail = highlight
+  function open(highlight: boolean, date?: string) {
+    detail = highlight || !!date
+    if (date) cursor = dayNumber(date)
     if (highlight) {
       cursor = active.reduce((best, n) => (days.get(n)!.count > days.get(best)!.count ? n : best))
     }

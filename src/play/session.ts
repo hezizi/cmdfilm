@@ -38,12 +38,15 @@ export function runPlayback(
   color: boolean
 ): Promise<number | 'static'> {
   const { input, output } = terminal
-  const explore = explorer(summary, query, color)
   const report = summary.stats.days.length ? buildAnnualReport(summary) : undefined
+  if (query.demo && report) report.title = '演示 · 行影  ' + summary.year
+  const explore = explorer(summary, query, color, report?.portrait)
   const layout = () => (report ? layoutScreens(report, output.columns, output.rows, color) : [])
   let list = layout()
   let state = initial()
-  let start = 0
+  let auto = false
+  let start = performance.now()
+  let intro = !query.noMotion
   let timer: NodeJS.Timeout | undefined
   const wasRaw = !!input.isRaw
   const wasFlowing = input.readableFlowing
@@ -91,8 +94,15 @@ export function runPlayback(
       try {
         const page = explore.page(Math.min(88, output.columns - 4), output.rows - 6)
         if (page) {
+          auto = false
           output.write(drawPage(page, output.columns, output.rows, color))
           return
+        }
+        if (state.index === list.length - 1) auto = false
+        if (intro && state.index === 0 && !state.help) {
+          state.animating = true
+          start = performance.now()
+          intro = false
         }
         const view = frame(
           list,
@@ -100,11 +110,22 @@ export function runPlayback(
           output.columns,
           output.rows,
           color,
-          performance.now() - start
+          performance.now() - start,
+          explore.score(),
+          auto
         )
         output.write(view.text)
-        if (view.done) state.animating = false
-        else if (!closed) timer = setTimeout(draw, 40)
+        if (view.done) {
+          state.animating = false
+          // Hold the completed frame, so the animation never eats reading time.
+          if (auto && !closed) {
+            const current = list[state.index]!
+            const hold = current.chapter ? 2400 + current.lines(1).length * 130 : 1200
+            timer = setTimeout(() => {
+              if (!closed && auto) advance('right')
+            }, hold)
+          }
+        } else if (!closed) timer = setTimeout(draw, 40)
       } catch {
         fail()
       }
@@ -113,6 +134,7 @@ export function runPlayback(
       try {
         // Never replace a public screenshot with the private report on resize.
         if (!playable(terminal)) return finish(explore.sharing() ? 0 : 'static')
+        auto = false
         const old = list[state.index]
         list = layout()
         state = { ...state, index: old ? relocate(old, list) : 0, animating: false }
@@ -123,11 +145,34 @@ export function runPlayback(
     }
     function press(s: string | undefined, key: Key) {
       const name = key.ctrl && key.name === 'c' ? 'ctrl-c' : (key.name ?? s ?? '')
-      if (name !== 'q' && name !== 'ctrl-c' && !state.help && explore.press(name)) {
+      if (closed) return
+      if (
+        name !== 'q' &&
+        name !== 'ctrl-c' &&
+        !state.help &&
+        explore.press(name, list[state.index], state.cursor)
+      ) {
         state.animating = false
         draw()
         return
       }
+      if (name === 'v' && !state.help && state.index < list.length - 1) {
+        auto = !auto
+        draw()
+        return
+      }
+      if (auto) {
+        auto = false
+        if (name === 'space' || name === 'enter' || name === 'return') {
+          state.animating = false
+          draw()
+          return
+        }
+        draw()
+      }
+      advance(name)
+    }
+    function advance(name: string) {
       const next = navigate(list, state, name)
       if (next === state) return
       if (next.index > state.index) {
@@ -135,6 +180,8 @@ export function runPlayback(
         if (target.page === 1) explore.arrive(target.id)
       }
       state = next
+      if (name === 'p' && state.index === 0) intro = !query.noMotion
+      if (query.noMotion) state.animating = false
       if (state.exit !== null) return finish(state.exit)
       start = performance.now()
       draw()
