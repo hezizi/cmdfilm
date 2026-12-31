@@ -68,3 +68,7 @@ export function numerals(value: string, tone: number, color: boolean) {
   const glyphs = [...value].map((d) => digits[Number(d)]!.split('/'))
   return Array.from({ length: 5 }, (_, i) => ink(glyphs.map((g) => g[i]).join('  '), tone, color))
 }
+
+// Without color, the caller has to mark the text some other way.
+export const invert = (text: string, tone: number, color: boolean) =>
+  color ? `\x1b[7;38;5;${tone}m${text}\x1b[0m` : text

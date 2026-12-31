@@ -296,3 +296,78 @@ export function recast(p: Portrait, width: number, height: number, color: boolea
   const rows = [ink(' '.repeat(offset) + months, muted, color), ...scenes]
   return rows.map((r) => r + ' '.repeat(Math.max(0, w - columns(r))))
 }
+
+// The home page landscape. Its ridge is the monthly volume, from January on the left.
+export function skyline(
+  months: number[],
+  width: number,
+  height: number,
+  color: boolean,
+  f: number
+) {
+  const horizon = height - (height >= 8 ? 2 : 1)
+  const max = Math.max(1, ...months)
+  const step = width / 12
+  // Each month rises in turn. January is done well before December starts.
+  const level = months.map((n, m) => {
+    const rise = Math.min(1, Math.max(0, f * 2 - m / 11))
+    return (n / max) * (1 - (1 - rise) ** 2)
+  })
+  const ridge = Array.from({ length: width }, (_, x) => {
+    const t = Math.min(11, Math.max(0, (x + 0.5) / step - 0.5))
+    const left = Math.floor(t)
+    const a = level[left]!,
+      b = level[Math.min(11, left + 1)]!
+    const ease = (1 - Math.cos((t - left) * Math.PI)) / 2
+    return Math.round((a + (b - a) * ease) * horizon * 0.72 * 8)
+  })
+  const mid = width * 0.62
+  const radius = Math.max(1.6, horizon * 0.42)
+  const rise = 1 - (1 - f) ** 2
+  const middle = horizon - rise * (horizon - radius) - 0.5
+  const tones = [222, 215, 209, 203]
+  // Fade towards the water, so the mountain stays behind the menu.
+  const slope = [iris, 104, 62, 61, 60]
+  const peak = horizon * 0.28
+  return Array.from({ length: height }, (_, y) => {
+    let row = ''
+    for (let x = 0; x < width; x++) {
+      if (y >= horizon) {
+        const wave = Math.sin(x * 0.8 + y * 4) + Math.sin(x * 0.23 + y * 7)
+        const light = Math.abs(x - mid) / 2 < radius + wave * 1.2
+        row += light
+          ? ink(wave > 0 ? '━' : '─', y === horizon ? gold : coral, color)
+          : ink(wave > 1 ? '╌' : ' ', iris, color)
+        continue
+      }
+      const units = ridge[x]! - (horizon - 1 - y) * 8
+      const distance = Math.hypot((x + 0.5 - mid) / 2, y - middle)
+      const sun = distance <= radius
+      const glow = tones[Math.min(3, Math.floor((y / horizon) * 4))]!
+      if (units > 0) {
+        const cell = '▁▂▃▄▅▆▇█'[Math.min(8, units) - 1]!
+        const depth = Math.max(0, y - peak) / (horizon - peak)
+        const tone = slope[Math.min(4, Math.floor(depth * 5))]!
+        // Let the sun shine through above a partly filled cell.
+        row +=
+          color && sun && units < 8 ? `\x1b[48;5;${glow}m` + ink(cell, tone, true) : ink(cell, tone, color)
+      } else if (sun) row += ink(color ? '█' : '░', glow, color)
+      else {
+        const star = (x * 37 + y * 73 + x * y * 3 + 23) % 149
+        row += star < 2 && y < horizon * 0.6 && distance > radius + 2 ? ink(star ? '·' : '✦', sky, color) : ' '
+      }
+    }
+    return row
+  })
+}
+
+// Month labels centred under the same positions the ridge uses.
+export function monthAxis(width: number, color: boolean) {
+  const cells = Array<string>(width).fill(' ')
+  for (let m = 0; m < 12; m++) {
+    if (width < 48 && m % 3 && m !== 11) continue
+    const x = Math.floor(((m + 0.5) * width) / 12) - 1
+    cells.splice(x, 2, ...pad(m + 1))
+  }
+  return ink(cells.join(''), muted, color)
+}
