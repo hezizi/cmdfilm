@@ -2,8 +2,8 @@ import type { Summary } from '../stats/aggregate.ts'
 import type { Portrait } from '../report/portrait.ts'
 import { attractions } from './studio/index.ts'
 import { columns, wrap } from '../render/terminal.ts'
-import { histogram, theme, muted, sky, gold, ink, jade, coral } from '../render/visual.ts'
-import { sunset, center, strip } from './scenes.ts'
+import { histogram, theme, muted, sky, gold, ink, invert, jade, coral } from '../render/visual.ts'
+import { center, monthAxis, skyline, strip } from './scenes.ts'
 
 export type Section = 'film' | 'calendar' | 'focus' | 'top' | 'ai' | 'share' | 'doctor'
 export const labels: Record<Section, string> = {
@@ -16,11 +16,30 @@ export const labels: Record<Section, string> = {
   doctor: '历史诊断'
 }
 
-function preview(id: Section, p: Portrait, data: Summary, color: boolean) {
+const hints: Record<Section, string> = {
+  film: '逐幕看完这一年。',
+  calendar: '逐日翻看，回车查看当天。',
+  top: '全部主命令的次数与占比。',
+  ai: '各位搭档的次数、天数和调用方式。',
+  focus: '记录最多的一天，留下了什么。',
+  share: '可以公开的摘要，按 s 存图。',
+  doctor: '历史文件的来源与时间戳。'
+}
+
+function preview(id: Section, p: Portrait, data: Summary, color: boolean, large: boolean, f: number) {
   const day = p.days[p.busiest]!
   const { ai, quality, stats } = data
   switch (id) {
     case 'calendar':
+      // The large page already draws every month across its full width.
+      if (large) {
+        const recent = p.days.slice(-5).reverse()
+        return [
+          ink('最近的活跃日', sky, color),
+          '',
+          ...recent.map((d) => d.date + '   ' + String(d.count).padStart(5) + ' 条')
+        ]
+      }
       return [
         ink('月度命令量', sky, color),
         ...histogram(p.months, 5, 3, color, sky),
@@ -62,9 +81,22 @@ function preview(id: Section, p: Portrait, data: Summary, color: boolean) {
         '跳过        ' + quality.broken
       ]
     case 'share':
-      return [...sunset(35, 5, color), '', center('PNG    1080 × 1350', 35)]
+      return [
+        ink('↗  PNG   1080 × 1350', jade, color),
+        '',
+        '年度关键词 · 命令量',
+        '活跃天数 · 最长连续',
+        '',
+        ink('图里不出现命令名。', muted, color)
+      ]
     case 'film':
-      return [...sunset(35, 5, color), '', center(ink('✦   ' + p.word + '   ✦', gold, color), 35)]
+      return large
+        ? [ink('✦  ' + p.word, gold, color), '', ...wrap(p.reason, 35, true)]
+        : [
+            ...skyline(p.months, 35, 5, color, f),
+            monthAxis(35, color),
+            center(ink('✦   ' + p.word + '   ✦', gold, color), 35)
+          ]
   }
 }
 
@@ -91,6 +123,9 @@ function trailer(i: number, data: Summary, color: boolean) {
   return [ink(icon + '  ' + name, tone, color), '', ...shots[i]!.map((s) => ink(s, tone, color))]
 }
 
+const fill = (text: string, width: number) =>
+  text + ' '.repeat(Math.max(0, width - columns(text)))
+
 export function dashboard(
   data: Summary,
   p: Portrait | undefined,
@@ -100,19 +135,26 @@ export function dashboard(
   width: number,
   height: number,
   color: boolean,
-  activity?: number
+  activity?: number,
+  // Progress of the opening, when the sun and the ridge rise.
+  f = 1
 ) {
   const { stats, range } = data
+  const triptych = width >= 76
+  const roomy = width >= 47
+  const span = !triptych && width >= 59 ? 22 : 18
+  const narrow = roomy ? 17 : 16
+  // Only the current entry is colored, so there is a single thing to look at.
+  const entry = (active: boolean, icon: string, label: string, tone: number, size: number, gap = '  ') => {
+    const text = fill((active && !color ? '›' : ' ') + ' ' + icon + gap + label, size)
+    return active
+      ? invert(text, tone, color)
+      : text.replace(icon, () => ink(icon, muted, color))
+  }
   const list = menu.map((id, i) => {
     const [icon, tone] = theme(id)
     const label = id === 'film' && started ? '继续放映' : labels[id]
-    const active = i === selected && activity === undefined
-    return (
-      ink(active ? ' › ' : '   ', tone, color) +
-      ink(icon, tone, color) +
-      '  ' +
-      ink(label, tone, color && active)
-    )
+    return entry(i === selected && activity === undefined, icon, label, tone, span)
   })
   if (!p) {
     const lines = [stats.total ? stats.total + ' 条命令 · 缺少时间戳' : '没有可统计的记录']
@@ -120,50 +162,52 @@ export function dashboard(
     if (!stats.total && data.from) lines.push('试试 cmdfilm ' + data.from.slice(0, 4) + ' -i')
     return [...lines, '', ...list]
   }
-  const wide = width >= 59
-  const summary =
-    ink(p.total + ' 条命令', gold, color) + '   ' + ink(p.days.length + ' 天活跃', sky, color)
+
+  const large = triptych && height >= 24
+  // Every row is padded to this width, so previews cannot shift the page.
+  const block = large ? width : triptych ? 76 : Math.min(58, width)
+  const totals = [p.total + ' 条命令', p.days.length + ' 天活跃', '最长连续 ' + p.run + ' 天']
+  const summary = totals.slice(0, roomy ? 3 : 2).join(' · ')
   const today =
     range === 'overview'
       ? '今天 ' + data.daily.total + ' 条 · 本月 ' + data.monthly.total + ' 条'
       : p.days[0]!.date + ' → ' + p.days.at(-1)!.date
-  const metrics = summary + (wide ? '   ' + ink('最长连续 ' + p.run + ' 天', jade, color) : '')
-  const header = [metrics, today]
+  const space = block - columns(summary + today)
+  const metrics =
+    triptych && space >= 2
+      ? [summary + ' '.repeat(space) + ink(today, muted, color)]
+      : [summary, ink(today, muted, color)]
+
   const game = activity === undefined ? undefined : attractions[activity]
   const side = [
-    ink('片场  /  1–5', muted, color),
+    ink(fill('  片场', narrow), muted, color),
     ...attractions.map(({ name, icon, tone }, i) =>
-      ink((activity === i ? '› ' : '  ') + (i + 1) + ' ' + icon + ' ' + name, tone, color)
-    ),
-    ink('← →  切换', muted, color)
+      entry(activity === i, i + 1 + ' ' + icon, name, tone, narrow, ' ')
+    )
   ]
-  const triptych = width >= 76
-  const span = triptych ? 19 : wide ? 22 : 18
+  const section = menu[selected]!
   const extra = (
     activity === undefined
-      ? preview(menu[selected]!, p, data, color)
+      ? preview(section, p, data, color, large, f)
       : trailer(activity, data, color)
   ).slice(0, 7)
   const divider = ink('│', muted, color)
   const rows = list.map((s, i) => {
-    const r = side[i]!
-    const pair = s + ' '.repeat(span - columns(s)) + divider + (wide && !triptych ? '  ' : ' ') + r
-    return triptych ? pair + ' '.repeat(17 - columns(r)) + divider + '  ' + (extra[i] ?? '') : pair
+    const pair = s + (roomy ? ' ' : '') + divider + ' ' + (side[i] ?? ' '.repeat(narrow))
+    return triptych ? pair + ' ' + divider + ' ' + (extra[i] ?? '') : pair
   })
+
+  const header: string[] = []
+  if (large) {
+    const art = skyline(p.months, block, Math.min(18, height - 13), color, f)
+    header.push(...art, monthAxis(block, color), '')
+  }
+  header.push(...metrics)
   if (height >= 12) header.push('')
-  const detail: string[] = []
-  if (height >= 12)
-    detail.push(
-      '',
-      ink(game?.tagline ?? '按 1 剪辑这一年   2 挑战极限生存', game?.tone ?? gold, color)
-    )
-  if (!triptych && height >= 16) {
-    const art = height >= 20 ? extra : sunset(Math.min(width, 58), Math.min(5, height - 13), color)
-    header.push(...art, '')
-  }
-  if (triptych && height >= 16) {
-    header.unshift(ink('C M D F I L M    /    ' + data.year, gold, color), '')
-    detail.unshift('', ink('─'.repeat(72), muted, color))
-  }
-  return [...header, ...rows, ...detail]
+  if (!triptych && height >= 20) header.push(...Array.from({ length: 7 }, (_, i) => extra[i] ?? ''), '')
+  else if (!triptych && height >= 18)
+    header.push(...skyline(p.months, block, height - 14, color, f), monthAxis(block, color), '')
+  const hint = game?.tagline ?? hints[section]
+  const detail = height >= 12 ? ['', ink(hint, game?.tone ?? theme(section)[1], color)] : []
+  return [...header, ...rows, ...detail].map((r) => fill(r, block))
 }

@@ -84,6 +84,8 @@ export function explorer(
   let mode: Section | 'menu' = query.interactive ? 'menu' : 'film'
   let back: 'menu' | 'film' = 'menu'
   let started = !query.interactive
+  // The home page opens with one sunrise per session.
+  let opened: number | undefined
   const partners = ['全部调用统计', ...data.ai.tools.map((t) => t.name + '  ·  ' + t.count + ' 次')]
   let partner = 0
   let picking = false
@@ -248,6 +250,9 @@ export function explorer(
       }
     if (mode === 'film') return
     if (mode === 'menu') {
+      opened ??= performance.now()
+      const progress =
+        query.noMotion || !profile ? 1 : Math.min(1, (performance.now() - opened) / 1100)
       const lines = dashboard(
         data,
         profile,
@@ -257,14 +262,20 @@ export function explorer(
         width,
         height,
         color,
-        activity
+        activity,
+        progress
       )
       return {
         label: '◈  行影 · 探索' + (profile && width < 59 ? ' · ' + profile.word : ''),
         accent: activity === undefined ? theme(menu[selected]!)[1] : attractions[activity]!.tone,
         page: scope,
         content: lines,
-        prompt: dated ? '↑↓ 选择  Enter 进入  1–5 直达  q 退出' : '↑ ↓ 选择  Enter 进入  q 退出'
+        animating: progress < 1,
+        prompt: !dated
+          ? '↑ ↓ 选择  Enter 进入  q 退出'
+          : width >= 48
+            ? '↑↓ 选择  ←→ 换栏  Enter 进入  q 退出'
+            : '↑↓ ←→ 选择  Enter 进入  q 退出'
       }
     }
     if (mode === 'calendar' || mode === 'focus') return dates.page(width)
