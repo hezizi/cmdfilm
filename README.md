@@ -29,3 +29,11 @@ cmdfilm --help            # 查看全部选项
 在首页用方向键选择，按回车进入。放映时按空格继续，按 `?` 查看帮助，按 `q` 退出。
 
 年报需要带时间戳的历史记录。如果看不到年报，运行 `cmdfilm --doctor` 检查历史文件和时间戳。
+
+## 年度海报示例
+
+下图用虚构数据生成。点击图片可查看 1080 × 1920 的原图。
+
+<a href="https://raw.githubusercontent.com/hezizi/cmdfilm/main/assets/cmdfilm-2026.png">
+  <img src="https://raw.githubusercontent.com/hezizi/cmdfilm/main/assets/cmdfilm-2026.png" width="360" alt="CmdFilm 导出的 2026 年度海报，展示 8417 条命令、月度山脊、作息表盘、每日热力图和成就徽章">
+</a>
