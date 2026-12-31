@@ -210,10 +210,10 @@ export function explorer(
           save === 'confirm'
             ? [
                 filename,
-                '1080 × 1350  ·  PNG',
+                '1080 × 1920  ·  PNG',
                 '',
-                '年度关键词、命令量、活跃日',
-                '最长连续、AI 天数',
+                '月度山脊、每日热力图、作息表盘',
+                '星期分布、年度数字、八枚徽章',
                 '保存到当前目录，不覆盖已有文件。'
               ]
             : [ink(save.message, save.ok ? jade : coral, color)],

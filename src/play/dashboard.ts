@@ -87,10 +87,10 @@ function preview(id: Section, p: Portrait, data: Summary, color: boolean, large:
       ]
     case 'share':
       return [
-        ink('↗  PNG   1080 × 1350', jade, color),
+        ink('↗  PNG   1080 × 1920', jade, color),
         '',
-        '年度关键词 · 命令量',
-        '活跃天数 · 最长连续',
+        '月度山脊 · 每日热力图',
+        '作息表盘 · 八枚徽章',
         '',
         ink('图里不出现命令名。', muted, color)
       ]
