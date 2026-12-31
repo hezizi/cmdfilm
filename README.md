@@ -32,8 +32,6 @@ cmdfilm --help            # 查看全部选项
 
 ## 年度海报示例
 
-下图用虚构数据生成。点击图片可查看 1080 × 1920 的原图。
-
 <a href="https://raw.githubusercontent.com/hezizi/cmdfilm/main/assets/cmdfilm-2026.png">
-  <img src="https://raw.githubusercontent.com/hezizi/cmdfilm/main/assets/cmdfilm-2026.png" width="360" alt="CmdFilm 导出的 2026 年度海报，展示 8417 条命令、月度山脊、作息表盘、每日热力图和成就徽章">
+  <img src="https://raw.githubusercontent.com/hezizi/cmdfilm/main/assets/cmdfilm-2026.png" width="360" alt="CmdFilm 导出的 2026 年度海报，展示 8236 条命令、月度山脊、作息表盘、每日热力图和成就徽章">
 </a>
