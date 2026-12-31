@@ -34,9 +34,9 @@ export function histogram(
   color: boolean,
   tone: number,
   selected = -1,
-  progress = 1
+  progress = 1,
+  max = Math.max(1, ...values)
 ) {
-  const max = Math.max(1, ...values)
   const blocks = ' ▁▂▃▄▅▆▇█'
   return Array.from({ length: height }, (_, row) =>
     values
@@ -49,4 +49,22 @@ export function histogram(
       })
       .join(spacing === 1 ? '' : ' ')
   )
+}
+
+const digits = [
+  '███/█ █/█ █/█ █/███',
+  ' █ /██ / █ / █ /███',
+  '███/  █/███/█  /███',
+  '███/  █/ ██/  █/███',
+  '█ █/█ █/███/  █/  █',
+  '███/█  /███/  █/███',
+  '███/█  /███/█ █/███',
+  '███/  █/  █/ █ / █ ',
+  '███/█ █/███/█ █/███',
+  '███/█ █/███/  █/███'
+]
+
+export function numerals(value: string, tone: number, color: boolean) {
+  const glyphs = [...value].map((d) => digits[Number(d)]!.split('/'))
+  return Array.from({ length: 5 }, (_, i) => ink(glyphs.map((g) => g[i]).join('  '), tone, color))
 }

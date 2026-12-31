@@ -14,6 +14,8 @@ export interface Bar {
   detail?: string
 }
 export interface Panel {
+  // Shown first on screen. Only the projected film sets it.
+  headline?: string
   spotlight?: number
   lines: string[]
   heat?: Heat

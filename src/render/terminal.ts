@@ -13,10 +13,14 @@ export function columns(text: string) {
   return result
 }
 
-export function wrap(text: string, width: number) {
+// A tidy wrap never starts a line with closing punctuation.
+export function wrap(text: string, width: number, tidy = false) {
   const rows: string[] = []
   let line = ''
-  for (const part of text.match(/[a-zA-Z0-9%:.,/-]+|./gu) ?? []) {
+  const parts = tidy
+    ? /(?:[a-zA-Z0-9%:.,/-]+|.)[，。：]*/gu
+    : /[a-zA-Z0-9%:.,/-]+|./gu
+  for (const part of text.match(parts) ?? []) {
     if (line && columns(line) + columns(part) > width) {
       rows.push(line.trimEnd())
       line = ''
@@ -77,7 +81,10 @@ export function panelRows(
   fraction = 1,
   accent = gold
 ) {
-  const rows = panel.lines.flatMap((line) => wrap(line, width))
+  const rows = [
+    ...wrap(panel.headline ?? '', width, true).map((l) => ink(l, accent, color)),
+    ...panel.lines.flatMap((line) => wrap(line, width))
+  ]
   if (panel.heat) {
     rows.push(...calendarRows(panel.heat, width, color, fraction))
     rows.push(...wrap(legendText, width))

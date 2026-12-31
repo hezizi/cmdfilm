@@ -21,7 +21,7 @@ import {
   center
 } from './scenes.ts'
 import type { Portrait } from '../report/portrait.ts'
-import { histogram, theme, muted } from '../render/visual.ts'
+import { histogram, numerals, theme, muted } from '../render/visual.ts'
 
 type Frame = (fraction: number, cursor?: number, variant?: number, score?: string) => string[]
 export interface Screen {
@@ -41,30 +41,12 @@ export interface Screen {
   plot?: { size: number; peak: number }
 }
 
-const digits = [
-  '███/█ █/█ █/█ █/███',
-  ' █ /██ / █ / █ /███',
-  '███/  █/███/█  /███',
-  '███/  █/ ██/  █/███',
-  '█ █/█ █/███/  █/  █',
-  '███/█  /███/  █/███',
-  '███/█  /███/█ █/███',
-  '███/  █/  █/ █ / █ ',
-  '███/█ █/███/█ █/███',
-  '███/█ █/███/  █/███'
-]
-
-function axis(bars: Bar[], spacing: number) {
+export function axis(bars: Bar[], spacing: number) {
   const stride = spacing === 1 ? 6 : spacing === 2 ? 3 : 1
   return bars
     .map((bar, i) => (i % stride === 0 ? bar.label.slice(0, 2).padEnd(spacing * stride) : ''))
     .join('')
     .trimEnd()
-}
-
-function numerals(value: string, tone: number, color: boolean) {
-  const glyphs = [...value].map((d) => digits[Number(d)]!.split('/'))
-  return Array.from({ length: 5 }, (_, i) => ink(glyphs.map((g) => g[i]).join('  '), tone, color))
 }
 
 // Keep a constant footprint while each phrase is being typed.
