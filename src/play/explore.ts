@@ -8,51 +8,20 @@ import { egg } from './scenes.ts'
 import type { Screen } from './screens.ts'
 import { posterName, savePoster } from '../cli/export.ts'
 import type { Query } from '../cli/args.ts'
-import { percent, type Shot, type Summary } from '../stats/aggregate.ts'
-import { theme, muted, sky, iris, coral } from '../render/visual.ts'
-import { pad } from '../stats/calendar.ts'
+import type { Shot, Summary } from '../stats/aggregate.ts'
+import { theme, iris, coral, partnerTone } from '../render/visual.ts'
 import { interlude } from '../report/ai.ts'
 import { buildView } from '../report/views.ts'
 import { gold, ink, jade, panelRows } from '../render/terminal.ts'
 import { calendar } from './calendar.ts'
 import type { Page } from './motion.ts'
 import { stage } from '../render/viewport.ts'
+import { modeBars, partnerPanel, partnersPage } from './partners.ts'
 
 function choices(items: string[], selected: number, color: boolean, size = items.length) {
   return windowed(items, selected, size, (item, i) =>
     i === selected ? ink('  ›  ' + item, gold, color) : '     ' + item
   )
-}
-
-function modes({ interactive, resume, task, review }: Summary['ai']['modes']) {
-  return ['交互', '恢复', '单次', '审查'].map((label, i) => ({
-    label,
-    count: [interactive, resume, task, review][i]!
-  }))
-}
-function partnerChart(
-  tool: Summary['ai']['tools'][number],
-  data: Summary,
-  width: number,
-  color: boolean
-) {
-  const bars = modes(tool.modes)
-  const info = tool.count + ' 条 · ' + tool.days + ' 天 · ' + percent(tool.count, data.ai.total)
-  const lines = panelRows({ lines: [info], bars }, stage(width, 35, 0.6), color, 1, jade)
-  if (tool.months.size) {
-    const values = Array.from(
-      { length: 12 },
-      (_, i) => tool.months.get(data.year + '-' + pad(i + 1)) ?? 0
-    )
-    lines.push(
-      '',
-      ink('▦  月活跃天数', sky, color),
-      ink(values.map((_, i) => pad(i + 1)).join(' '), muted, color),
-      values.map((n) => ink(String(n).padStart(2), n ? jade : muted, color)).join(' ')
-    )
-  }
-  if (tool.first) lines.push(tool.first + ' — ' + tool.last)
-  return lines
 }
 
 function move(key: string, index: number, size: number) {
@@ -87,7 +56,8 @@ export function explorer(
   let started = !query.interactive
   // The home page opens with one sunrise per session.
   let opened: number | undefined
-  const partners = ['全部调用统计', ...data.ai.tools.map((t) => t.name + '  ·  ' + t.count + ' 次')]
+  // The first entry covers everyone.
+  const partners = data.ai.tools.length + 1
   let partner = 0
   let picking = false
   const filename = query.demo ? 'cmdfilm-demo-' + year + '.png' : posterName(year)
@@ -175,7 +145,7 @@ export function explorer(
       else if (enter || key === 'space') {
         picking = false
         offset = 0
-      } else partner = move(key, partner, partners.length)
+      } else partner = move(key, partner, partners)
     } else if (mode === 'ai' && data.ai.total && key === 'escape') picking = true
     else if (key === 'escape') mode = back
     else {
@@ -281,18 +251,11 @@ export function explorer(
     }
     if (mode === 'calendar' || mode === 'focus') return dates.page(width)
     if (mode === 'ai' && picking) {
-      const first = data.ai.firstCall
-      const intro = first ? first.date + ' · 最早留存 ' + first.name : '没有可用的时间戳'
       return {
         label: '✦  ' + labels.ai,
         page: scope,
-        accent: jade,
-        content: [
-          intro,
-          data.ai.total + ' 条调用记录',
-          ...(partners.length + 3 <= height ? [''] : []),
-          ...choices(partners, partner, color, height - 2)
-        ],
+        accent: partner ? partnerTone(partner - 1) : jade,
+        content: partnersPage(data, partner, width, height, color),
         prompt: '↑ ↓ 选择  Enter 查看  Esc 返回'
       }
     }
@@ -302,8 +265,8 @@ export function explorer(
       return {
         label: icon + '  ' + tool.name,
         page: scope,
-        accent,
-        content: partnerChart(tool, data, width, color),
+        accent: partnerTone(partner - 1),
+        content: partnerPanel(data, partner - 1, stage(width, 36, 0.7), height, color),
         prompt: 'Esc 返回  ·  q 退出'
       }
     const panels =
@@ -315,7 +278,7 @@ export function explorer(
     if (mode === 'ai' && data.ai.total)
       panels.push({
         lines: ['调用方式'],
-        bars: modes(data.ai.modes),
+        bars: modeBars(data.ai.modes),
         note: '仅统计 Shell 调用记录'
       })
     const lines = panels.flatMap((p, i) => [
