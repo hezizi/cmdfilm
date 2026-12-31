@@ -1,11 +1,12 @@
 import { quizGame } from './quiz.ts'
+import { studio, attractions } from './studio/index.ts'
 import { dashboard, labels, type Section } from './dashboard.ts'
 import { portrait } from '../report/portrait.ts'
 import { egg } from './scenes.ts'
 import type { Screen } from './screens.ts'
 import { posterName, savePoster } from '../cli/export.ts'
 import type { Query } from '../cli/args.ts'
-import { percent, type Summary } from '../stats/aggregate.ts'
+import { percent, type Shot, type Summary } from '../stats/aggregate.ts'
 import { theme, muted, sky, iris, coral } from '../render/visual.ts'
 import { pad } from '../stats/calendar.ts'
 import { interlude } from '../report/ai.ts'
@@ -60,7 +61,9 @@ export function explorer(
   data: Summary,
   query: Query,
   color: boolean,
-  profile = data.stats.days.length ? portrait(data) : undefined
+  profile = data.stats.days.length ? portrait(data) : undefined,
+  reel: readonly Shot[] = [],
+  project: (cut: Summary) => void = () => {}
 ) {
   const { stats, year, range } = data
   const dated = stats.days.length > 0
@@ -72,6 +75,8 @@ export function explorer(
       : ['doctor']
   const dates = calendar(stats, year, color)
   const game = quizGame(data)
+  const activities = studio(data, reel, color, project)
+  let activity: number | undefined
   let bonus = false
   let mode: Section | 'menu' = query.interactive ? 'menu' : 'film'
   let back: 'menu' | 'film' = 'menu'
@@ -88,6 +93,7 @@ export function explorer(
 
   function press(key: string, screen?: Screen, cursor = 0) {
     const enter = key === 'enter' || key === 'return'
+    if (activities.press(key)) return true
     if (bonus) {
       if (enter || key === 'escape' || key === 'e' || key === 'space') bonus = false
       return true
@@ -104,6 +110,12 @@ export function explorer(
     }
     if (mode === 'share' && key === 's') {
       save = 'confirm'
+      return true
+    }
+    if (dated && (mode === 'menu' || mode === 'film') && !game.question() && /^[1-5]$/.test(key)) {
+      const index = Number(key) - 1
+      if (mode === 'menu') activity = index
+      activities.open(index)
       return true
     }
     if (mode === 'film') {
@@ -133,7 +145,12 @@ export function explorer(
         offset = 0
       } else return false
     } else if (mode === 'menu') {
-      if (key === 'escape') {
+      if (dated && key === 'right') activity ??= Math.min(selected, attractions.length - 1)
+      else if (activity !== undefined) {
+        if (key === 'left' || key === 'escape') activity = undefined
+        else if (enter || key === 'space') activities.open(activity)
+        else activity = move(key, activity, attractions.length)
+      } else if (key === 'escape') {
         if (!started) return false
         mode = 'film'
       } else if (enter || key === 'space') {
@@ -165,6 +182,8 @@ export function explorer(
   }
 
   function page(width: number, height: number): Page | undefined {
+    const activityPage = activities.page(width, height)
+    if (activityPage) return activityPage
     if (bonus && profile)
       return {
         label: '✦  片尾彩蛋',
@@ -222,13 +241,23 @@ export function explorer(
       }
     if (mode === 'film') return
     if (mode === 'menu') {
-      const lines = dashboard(data, profile, menu, selected, started, width, height, color)
+      const lines = dashboard(
+        data,
+        profile,
+        menu,
+        selected,
+        started,
+        width,
+        height,
+        color,
+        activity
+      )
       return {
         label: '◈  行影 · 探索' + (profile && width < 59 ? ' · ' + profile.word : ''),
-        accent: theme(menu[selected]!)[1],
+        accent: activity === undefined ? theme(menu[selected]!)[1] : attractions[activity]!.tone,
         page: scope,
         content: lines,
-        prompt: '↑ ↓ 选择  Enter 进入  q 退出'
+        prompt: dated ? '↑↓ 选择  Enter 进入  1–5 直达  q 退出' : '↑ ↓ 选择  Enter 进入  q 退出'
       }
     }
     if (mode === 'calendar' || mode === 'focus') return dates.page(width)

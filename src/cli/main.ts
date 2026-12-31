@@ -4,7 +4,7 @@ import { savePoster } from './export.ts'
 import { parseArgs, help, type Query } from './args.ts'
 import { openHistory, HistoryError } from '../history/source.ts'
 import type { HistoryInput } from '../history/formats.ts'
-import { aggregate } from '../stats/aggregate.ts'
+import { aggregate, type Shot } from '../stats/aggregate.ts'
 import { localCalendar } from '../stats/calendar.ts'
 import { renderText } from '../render/text.ts'
 import { playable, runPlayback, type Terminal } from '../play/session.ts'
@@ -35,13 +35,17 @@ export async function runCli(argv: string[], env: Environment): Promise<number> 
     return 0
   }
   try {
+    const interactive = q.interactive || q.play
+    const reel: Shot[] | undefined =
+      interactive && !q.plain && env.terminal && playable(env.terminal) ? [] : undefined
     const data = q.demo
       ? await aggregate(
           demoHistory(),
           2026,
-          localCalendar(new Date('2027-01-01T00:00:00Z'), 'Asia/Shanghai')
+          localCalendar(new Date('2027-01-01T00:00:00Z'), 'Asia/Shanghai'),
+          reel
         )
-      : await aggregate(env.source(q.file, q.shell), q.range, env.calendar)
+      : await aggregate(env.source(q.file, q.shell), q.range, env.calendar, reel)
     if (q.exportPng) {
       const result = savePoster(data, q.output)
       if (result.ok) env.out(result.message + '\n')
@@ -49,15 +53,13 @@ export async function runCli(argv: string[], env: Environment): Promise<number> 
       return result.ok ? 0 : 1
     }
     const color = q.color && !process.env.NO_COLOR
-    const interactive = q.interactive || q.play
     if (
-      interactive &&
-      !q.plain &&
+      reel &&
       (q.interactive || data.stats.days.length) &&
       env.terminal &&
       playable(env.terminal)
     ) {
-      const status = await runPlayback(data, q, env.terminal, color)
+      const status = await runPlayback(data, q, env.terminal, color, reel)
       if (status === 1) env.err('交互中断。可使用 --plain 查看静态年报。\n')
       if (status !== 'static') return status
     }

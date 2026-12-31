@@ -1,8 +1,9 @@
 import type { Summary } from '../stats/aggregate.ts'
 import type { Portrait } from '../report/portrait.ts'
+import { attractions } from './studio/index.ts'
 import { columns, wrap } from '../render/terminal.ts'
 import { histogram, theme, muted, sky, gold, ink, jade, coral } from '../render/visual.ts'
-import { sunset, center } from './scenes.ts'
+import { sunset, center, strip } from './scenes.ts'
 
 export type Section = 'film' | 'calendar' | 'focus' | 'top' | 'ai' | 'share' | 'doctor'
 export const labels: Record<Section, string> = {
@@ -67,6 +68,29 @@ function preview(id: Section, p: Portrait, data: Summary, color: boolean) {
   }
 }
 
+function trailer(i: number, data: Summary, color: boolean) {
+  const lead = data.stats.rank[0]
+  const { tone, name, icon } = attractions[i]!
+  const shots = [
+    [
+      lead ? '如果剪去 ' + lead.name + ' …' : '剪出一条平行时间线',
+      '原片   ━━━━━━━━━━━━━━━━━━━━',
+      '剪辑   ━━━  ━━━━━  ━━━━  ━━',
+      lead ? '少了 ' + lead.count + ' 条，还剩几天？' : '空格剪辑  Enter 试映'
+    ],
+    [
+      '只留三位主角',
+      '  ╭───╮   ╭───╮   ╭───╮',
+      '  │ ? │   │ ? │   │ ? │',
+      '  ╰───╯   ╰───╯   ╰───╯'
+    ],
+    ['你  VS  过去的习惯', '♥ ♥ ♥', '$  ?    →    ?    →    ▊', '下一条命令，你还记得吗？'],
+    ['       ▄█████▄', '       ▀███▀', '         ▀', '年度与本场共 8 枚奖牌'],
+    [strip(29, color), 'ADMIT ONE   /   ' + data.year, strip(29, color), '空格抽片   Enter 翻面']
+  ]
+  return [ink(icon + '  ' + name, tone, color), '', ...shots[i]!.map((s) => ink(s, tone, color))]
+}
+
 export function dashboard(
   data: Summary,
   p: Portrait | undefined,
@@ -75,13 +99,14 @@ export function dashboard(
   started: boolean,
   width: number,
   height: number,
-  color: boolean
+  color: boolean,
+  activity?: number
 ) {
   const { stats, range } = data
   const list = menu.map((id, i) => {
     const [icon, tone] = theme(id)
     const label = id === 'film' && started ? '继续放映' : labels[id]
-    const active = i === selected
+    const active = i === selected && activity === undefined
     return (
       ink(active ? ' › ' : '   ', tone, color) +
       ink(icon, tone, color) +
@@ -104,18 +129,41 @@ export function dashboard(
       : p.days[0]!.date + ' → ' + p.days.at(-1)!.date
   const metrics = summary + (wide ? '   ' + ink('最长连续 ' + p.run + ' 天', jade, color) : '')
   const header = [metrics, today]
-  if (!wide) {
-    if (height >= 15) header.push('', ink('✦  ' + p.word, gold, color), ...wrap(p.reason, width))
-    return [...header, '', ...list]
+  const game = activity === undefined ? undefined : attractions[activity]
+  const side = [
+    ink('片场  /  1–5', muted, color),
+    ...attractions.map(({ name, icon, tone }, i) =>
+      ink((activity === i ? '› ' : '  ') + (i + 1) + ' ' + icon + ' ' + name, tone, color)
+    ),
+    ink('← →  切换', muted, color)
+  ]
+  const triptych = width >= 76
+  const span = triptych ? 19 : wide ? 22 : 18
+  const extra = (
+    activity === undefined
+      ? preview(menu[selected]!, p, data, color)
+      : trailer(activity, data, color)
+  ).slice(0, 7)
+  const divider = ink('│', muted, color)
+  const rows = list.map((s, i) => {
+    const r = side[i]!
+    const pair = s + ' '.repeat(span - columns(s)) + divider + (wide && !triptych ? '  ' : ' ') + r
+    return triptych ? pair + ' '.repeat(17 - columns(r)) + divider + '  ' + (extra[i] ?? '') : pair
+  })
+  if (height >= 12) header.push('')
+  const detail: string[] = []
+  if (height >= 12)
+    detail.push(
+      '',
+      ink(game?.tagline ?? '按 1 剪辑这一年   2 挑战极限生存', game?.tone ?? gold, color)
+    )
+  if (!triptych && height >= 16) {
+    const art = height >= 20 ? extra : sunset(Math.min(width, 58), Math.min(5, height - 13), color)
+    header.push(...art, '')
   }
-  const side = preview(menu[selected]!, p, data, color)
-  const rows = list.map(
-    (s, i) => s + ' '.repeat(20 - columns(s)) + ink('│', muted, color) + '   ' + (side[i] ?? '')
-  )
-  const detail =
-    height >= 14
-      ? ['', ink('─'.repeat(58), muted, color), ink(p.word + '   /   ', gold, color) + p.reason]
-      : []
-  if (height >= 16) header.unshift(ink('C M D F I L M   /   ' + data.year, gold, color), '')
-  return [...header, '', ...rows, ...detail]
+  if (triptych && height >= 16) {
+    header.unshift(ink('C M D F I L M    /    ' + data.year, gold, color), '')
+    detail.unshift('', ink('─'.repeat(72), muted, color))
+  }
+  return [...header, ...rows, ...detail]
 }

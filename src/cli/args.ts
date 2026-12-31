@@ -23,7 +23,8 @@ Every command tells a story.
 
   cmdfilm [年份] [选项]
   cmdfilm                今天、本月、今年
-  cmdfilm --demo         放映虚构年报，不读取本机历史
+  cmdfilm --demo         体验虚构片场，不读取本机历史
+  cmdfilm --demo -p      直接放映虚构年报
   cmdfilm -i             进入探索首页，方向键选择，回车进入
   cmdfilm 2026           查看年度报告
   cmdfilm 2026 -p        逐幕放映，空格继续，? 帮助，q 退出
@@ -35,7 +36,8 @@ Every command tells a story.
       --all              全部留存历史
 
 独立视图
-  -i, --interactive      探索日历、排行、AI 与年报，默认今年
+  -i, --interactive      片场与年度数据。1 导演模式，2 极限生存
+                         3 肌肉记忆，4 成就博物馆，5 随机放映
   -p, --play             互动放映，v 自动，g 竞猜，? 帮助
   -t, --top <n>          常用命令排行，默认今年
   -s, --share            公开截图摘要
@@ -126,7 +128,7 @@ export function parseArgs(args: string[], currentYear: number): Query {
   const view = views.find(Boolean)
   if (v.demo) {
     if (view || ranges || v.file !== undefined || v.shell !== undefined) throw new Error()
-    v.play = !v.interactive
+    v.interactive = !v.play
   }
   const range = v.today
     ? 'today'
@@ -134,7 +136,7 @@ export function parseArgs(args: string[], currentYear: number): Query {
       ? 'all'
       : year
         ? Number(year)
-        : v.year || (view && view !== 'top' && view !== 'ai') || v.play
+        : v.year || (view && view !== 'top' && view !== 'ai') || v.play || v.demo
           ? currentYear
           : 'overview'
   return {

@@ -1,12 +1,12 @@
 import { emitKeypressEvents, type Key } from 'node:readline'
 import { PassThrough } from 'node:stream'
 import type { EventEmitter } from 'node:events'
-import type { Summary } from '../stats/aggregate.ts'
+import type { Shot, Summary } from '../stats/aggregate.ts'
 import type { Query } from '../cli/args.ts'
 import { buildAnnualReport } from '../report/annual.ts'
 import { explorer } from './explore.ts'
-import { layoutScreens, relocate } from './screens.ts'
-import { initial, navigate } from './navigation.ts'
+import { layoutScreens, relocate, type Screen } from './screens.ts'
+import { initial, navigate, type State } from './navigation.ts'
 import { drawPage, frame } from './motion.ts'
 
 export interface Terminal {
@@ -35,13 +35,32 @@ export function runPlayback(
   summary: Summary,
   query: Query,
   terminal: Terminal,
-  color: boolean
+  color: boolean,
+  reel: readonly Shot[]
 ): Promise<number | 'static'> {
   const { input, output } = terminal
   const report = summary.stats.days.length ? buildAnnualReport(summary) : undefined
   if (query.demo && report) report.title = '演示 · 行影  ' + summary.year
-  const explore = explorer(summary, query, color, report?.portrait)
-  const layout = () => (report ? layoutScreens(report, output.columns, output.rows, color) : [])
+  let projection:
+    | {
+        report: ReturnType<typeof buildAnnualReport>
+        resume: State
+        intro: boolean
+        shot: Screen
+      }
+    | undefined
+  const explore = explorer(summary, query, color, report?.portrait, reel, (cut) => {
+    const edited = buildAnnualReport(cut)
+    edited.title = (query.demo ? '演示 · ' : '') + '导演剪辑版  ' + cut.year
+    projection = { report: edited, resume: state, intro, shot: list[state.index]! }
+    state = initial()
+    list = layout()
+    intro = !query.noMotion
+  })
+  function layout() {
+    const current = projection?.report ?? report
+    return current ? layoutScreens(current, output.columns, output.rows, color) : []
+  }
   let list = layout()
   let state = initial()
   let auto = false
@@ -92,7 +111,9 @@ export function runPlayback(
       if (closed) return
       clearTimeout(timer)
       try {
-        const page = explore.page(Math.min(88, output.columns - 4), output.rows - 6)
+        const page = projection
+          ? undefined
+          : explore.page(Math.min(88, output.columns - 4), output.rows - 6)
         if (page) {
           auto = false
           output.write(drawPage(page, output.columns, output.rows, color))
@@ -111,8 +132,9 @@ export function runPlayback(
           output.rows,
           color,
           performance.now() - start,
-          explore.score(),
-          auto
+          projection ? undefined : explore.score(),
+          auto,
+          !!projection
         )
         output.write(view.text)
         if (view.done) {
@@ -146,7 +168,18 @@ export function runPlayback(
     function press(s: string | undefined, key: Key) {
       const name = key.ctrl && key.name === 'c' ? 'ctrl-c' : (key.name ?? s ?? '')
       if (closed) return
+      if (projection && !state.help && (name === 'escape' || name === 'm')) {
+        const { resume, shot } = projection
+        intro = projection.intro
+        projection = undefined
+        auto = false
+        list = layout()
+        state = { ...resume, index: relocate(shot, list), animating: false }
+        draw()
+        return
+      }
       if (
+        !projection &&
         name !== 'q' &&
         name !== 'ctrl-c' &&
         !state.help &&
@@ -175,7 +208,7 @@ export function runPlayback(
     function advance(name: string) {
       const next = navigate(list, state, name)
       if (next === state) return
-      if (next.index > state.index) {
+      if (!projection && next.index > state.index) {
         const target = list[next.index]!
         if (target.page === 1) explore.arrive(target.id)
       }

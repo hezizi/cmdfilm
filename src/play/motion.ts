@@ -12,8 +12,14 @@ const help = [
   'm 探索   s 存图   片尾 e 彩蛋',
   'c 日历   a 搭档   d 对决   v 自动',
   '猜题时 ↑ ↓ 选择，回车揭晓，空格跳过',
-  '? / Esc         关闭帮助',
-  'q               退出放映'
+  '1 导演 2 生存 3 记忆 4 奖杯 5 抽片',
+  '? / Esc 关闭帮助   q 退出放映'
+]
+const cutHelp = [
+  ...help.slice(0, 4),
+  'v 自动   r 重播   t 回溯   d 对决',
+  'Esc 返回剪辑台   q 退出',
+  '? / Esc 关闭帮助'
 ]
 
 export function frame(
@@ -24,7 +30,8 @@ export function frame(
   color: boolean,
   elapsed: number,
   score?: string,
-  auto = false
+  auto = false,
+  projected = false
 ) {
   const screen = list[state.index]!
   const duration =
@@ -42,11 +49,18 @@ export function frame(
   const progress = state.animating ? Math.min(1, elapsed / duration) : 1
   const [icon, accent] = theme(screen.id)
   const chapter = screen.chapter
-  const page = chapter
-    ? '幕 ' + chapter + '/' + list.at(-1)!.chapter + '  ' + screen.page + '/' + screen.pages
-    : ''
+  const page =
+    projected && chapter
+      ? '剪辑 ' + screen.page + '/' + screen.pages
+      : chapter
+        ? '幕 ' + chapter + '/' + list.at(-1)!.chapter + '  ' + screen.page + '/' + screen.pages
+        : ''
   const label = state.help ? '?  放映帮助' : (chapter ? icon + '  ' : '') + screen.title
-  const content = state.help ? help : screen.lines(progress, state.cursor, state.variant, score)
+  const content = state.help
+    ? projected
+      ? cutHelp
+      : help
+    : screen.lines(progress, state.cursor, state.variant, score)
   // A short shutter opens from the middle, without slicing colored text.
   if (!state.help && screen.chapter !== 0 && screen.page === 1 && progress < 0.24) {
     const center = (content.length - 1) / 2
@@ -55,33 +69,36 @@ export function frame(
       if (Math.abs(i - center) > radius) content[i] = ' '.repeat(columns(line))
     }
   }
-  const action = !chapter ? '开始放映' : progress < 1 ? '跳过动画' : '下一屏'
-  const branch = screen.plot
-    ? '[] 读数'
-    : screen.id === 'ai'
-      ? 'a 搭档'
-      : screen.id === 'calendar'
-        ? 'c 选日'
-        : ''
-  const prompt = state.help
-    ? 'Esc 返回  ·  q 退出'
-    : auto
-      ? '▶ 自动放映   v 暂停   q 退出'
-      : screen.scene === 'credits'
-        ? 's 存图  e 彩蛋  p 重映  q 退出'
-        : screen.scene === 'duel'
-          ? '[ ] 月份  d 换组  Space 继续'
-          : screen.scene === 'rewind'
-            ? '[ ] 换日  t 跳转  c 查看  Space 继续'
-            : !chapter
-              ? 'Space 开映  v 自动  g 竞猜  q 退出'
-              : 'Space ' + action + '  ' + (branch || '? 帮助') + '  m 探索  q 退出'
+  function shortcuts() {
+    if (state.help) return 'Esc 返回  ·  q 退出'
+    if (projected) {
+      if (auto) return '▶ 自动放映   v 暂停   Esc 回剪辑台'
+      if (screen.scene === 'credits') return 'p 重映   Esc 回剪辑台   q 退出'
+      if (screen.scene === 'rewind') return '[ ] 换日  t 跳转  Esc 回剪辑台'
+      if (screen.scene === 'duel') return '[ ] 月份  d 换组  Esc 回剪辑台'
+      return 'Space 翻屏  v 自动  Esc 回剪辑台'
+    }
+    if (auto) return '▶ 自动放映   v 暂停   q 退出'
+    if (screen.scene === 'credits') return 's 存图  e 彩蛋  p 重映  q 退出'
+    if (screen.scene === 'duel') return '[ ] 月份  d 换组  Space 继续'
+    if (screen.scene === 'rewind') return '[ ] 换日  t 跳转  c 查看  Space 继续'
+    if (!chapter) return 'Space 开映  v 自动  m 片场  q 退出'
+    const action = progress < 1 ? '跳过动画' : '下一屏'
+    const branch = screen.plot
+      ? '[] 读数'
+      : screen.id === 'ai'
+        ? 'a 搭档'
+        : screen.id === 'calendar'
+          ? 'c 选日'
+          : '? 帮助'
+    return 'Space ' + action + '  ' + branch + '  m 探索  q 退出'
+  }
   const text = drawPage(
     {
       label,
       page,
       content,
-      prompt,
+      prompt: shortcuts(),
       accent,
       centered: !chapter && !state.help,
       progress: chapter ? state.index / (list.length - 1) : undefined
