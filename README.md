@@ -4,6 +4,24 @@
 
 支持 Zsh、Bash、Fish、PowerShell 和 Windows CMD。默认合并多个 Shell 的历史，所有数据只在本机处理。
 
+![在终端里放映虚构年报：落日片头、年度命令量、年度关键词、活动日历，再用导演模式剪掉 git，最后是演职表](https://raw.githubusercontent.com/hezizi/cmdfilm/main/assets/cmdfilm-demo.gif)
+
+画面使用虚构数据。运行 `npx @yuci/cmdfilm --demo -p` 可以直接放映，不读取本机历史。
+
+## 支持的系统和 Shell
+
+支持 macOS、Linux 和 Windows，每次推送代码都会在三个系统上测试。
+
+| Shell | 命令排行与 AI 统计 | 年报、放映和片场 |
+| --- | --- | --- |
+| Fish | 支持 | 支持，自带时间戳 |
+| Zsh | 支持 | 需要开启 `EXTENDED_HISTORY`，Oh My Zsh 默认已开启 |
+| Bash | 支持 | 需要设置 `HISTTIMEFORMAT` |
+| PowerShell | 支持 | 不支持，历史文件不含时间 |
+| Windows CMD | 支持，需导出历史 | 不支持，历史不含时间 |
+
+开启时间戳只对之后的命令有效。暂不支持读取 Nushell、Atuin、ksh、tcsh 和 ash 的历史。没有时间戳时，可以用 `cmdfilm --demo` 体验放映。
+
 ## 安装
 
 需要 Node.js 24.2 或更高版本。任选一种包管理器：
@@ -120,9 +138,11 @@ AI 统计支持 Codex、Claude Code、Gemini CLI、Antigravity（`agy`）、Pi�
 cmdfilm 2026 --export png -o my-year.png
 ```
 
-默认在当前目录创建 `cmdfilm-2026.png`，不会覆盖已有文件。图片为 1080 × 1350 的 PNG，在本地生成。图中仅包含年份、命令总量、各月相对用量、活跃天数、最长连续天数和有 AI 调用记录的天数。橙色柱代表留存记录最多的月份。终端分享摘要还会展示按日热力图和部分命令名。
+默认在当前目录创建 `cmdfilm-2026.png`，不会覆盖已有文件。图片为 1080 × 1350 的 PNG，在本地生成。图中仅包含年份、年度关键词、命令总量、各月相对用量、活跃天数、最长连续天数和有 AI 调用记录的天数，以及行影的运行命令。年度关键词用英文显示，可能反映作息，例如「夜色」会显示为 NIGHT OWL。橙色柱代表留存记录最多的月份。终端分享摘要还会展示按日热力图和部分命令名。
 
-[查看用虚构数据生成的纪念图](https://github.com/hezizi/cmdfilm/blob/main/assets/cmdfilm-2026.png)
+<img src="https://raw.githubusercontent.com/hezizi/cmdfilm/main/assets/cmdfilm-2026.png" width="360" alt="用虚构数据生成的 2026 年度纪念图，含年度关键词 ON A ROLL、8417 条命令和各月用量">
+
+这张图用虚构数据生成。
 
 ## 许可证
 
