@@ -1,6 +1,6 @@
 {
   "name": "@yuci/cmdfilm",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "行影 · Every command tells a story.",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/hezizi/cmdfilm.git" },
