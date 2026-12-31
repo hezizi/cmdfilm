@@ -267,7 +267,7 @@ export function explorer(
         progress
       )
       return {
-        label: '◈  行影 · 探索' + (profile && width < 59 ? ' · ' + profile.word : ''),
+        label: '◈  行影' + (profile && width < 59 ? ' · ' + profile.word : ''),
         accent: activity === undefined ? theme(menu[selected]!)[1] : attractions[activity]!.tone,
         page: scope,
         content: lines,
