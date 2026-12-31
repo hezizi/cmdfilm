@@ -114,7 +114,7 @@ export function museum(
       const count = medals.filter((m) => m.value >= m.target).length
       const cells = medals.map((m, i) => {
         const won = m.value >= m.target
-        const title = (index === i ? '› ' : '  ') + (won ? '★  ' + m.name : '◇  ???')
+        const title = (index === i ? '› ' : '  ') + (won ? '★  ' : '◇  ') + m.name
         return ink(
           title + ' '.repeat(17 - columns(title)),
           index === i ? sky : won ? gold : muted,
@@ -133,7 +133,7 @@ export function museum(
           ...Array.from({ length: 4 }, (_, i) => cells[2 * i]! + '  ' + cells[2 * i + 1]),
           '',
           ink(
-            (index < 5 ? '年度' : '本场') + '  /  ' + (won ? medal.name : '隐藏成就'),
+            (index < 5 ? '年度' : '本场') + '  /  ' + medal.name + (won ? '' : ' · 未解锁'),
             won ? gold : iris,
             color
           ),

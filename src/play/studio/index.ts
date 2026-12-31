@@ -11,7 +11,7 @@ export const attractions = [
   { name: '导演模式', icon: '✂', tone: coral, tagline: '剪去一条命令，重映这一年。' },
   { name: '极限生存', icon: '◆', tone: jade, tagline: '只留三位主角，保住最多活跃日。' },
   { name: '肌肉记忆', icon: '↯', tone: iris, tagline: '下一条命令，你和习惯谁更准？' },
-  { name: '成就博物馆', icon: '★', tone: gold, tagline: '翻开奖牌，寻找隐藏成就。' },
+  { name: '成就博物馆', icon: '★', tone: gold, tagline: '翻开奖牌，看看还差哪几枚。' },
   { name: '随机放映', icon: '◈', tone: sky, tagline: '抽一张票，回到意外的一天。' }
 ]
 

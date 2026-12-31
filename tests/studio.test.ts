@@ -7,7 +7,7 @@ import { drawPage } from '../src/play/motion.ts'
 import { director } from '../src/play/studio/director.ts'
 import { cast, coverage, optimum, survival } from '../src/play/studio/survival.ts'
 import { memory, memoryDeck } from '../src/play/studio/memory.ts'
-import { milestones } from '../src/play/studio/museum.ts'
+import { milestones, museum } from '../src/play/studio/museum.ts'
 import { tickets } from '../src/play/studio/shuffle.ts'
 import { columns } from '../src/render/terminal.ts'
 import { aggregate, type Shot, type Summary } from '../src/stats/aggregate.ts'
@@ -233,4 +233,18 @@ test('all studio pages fit a narrow terminal, with safe names, unknowns and long
         for (const key of keys) show(key)
     }
   }
+})
+
+test('locked medals show their names in grey, and the chosen one says it is locked', async () => {
+  const data = await aggregate([': 1767229800:0;git'], 2026, cal)
+  const awards = { cut: false, win: false, streak: false }
+  const room = museum(data.stats, [], awards, true)
+  room.press('right')
+  const text = room.page(76, 18).content.join('\n')
+  assert.doesNotMatch(text, /\?\?\?|隐藏成就/)
+  assert.match(text, /\x1b\[38;5;215m  ★  初次登场|› ★  初次登场/)
+  assert.match(text, /\x1b\[38;5;245m  ◇  分手快乐/)
+  assert.match(text, /年度  \/  月球居民 · 未解锁/)
+  awards.cut = true
+  assert.match(room.page(76, 18).content.join('\n'), /\x1b\[38;5;215m  ★  平行宇宙/)
 })
