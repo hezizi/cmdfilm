@@ -1,5 +1,6 @@
 import { open } from 'node:fs/promises'
 import { constants } from 'node:fs'
+import { isUtf8 } from 'node:buffer'
 import { posix, resolve, win32 } from 'node:path'
 import { homedir } from 'node:os'
 import { parseShell, type HistoryFile, type Shell } from './formats.ts'
@@ -83,17 +84,29 @@ async function* split(stream: AsyncIterable<string>) {
   if (pending) yield pending
 }
 
+// Zsh saves bytes that clash with its own tokens as 0x83 followed by the byte XOR 32.
+function restore(line: string, format: string) {
+  if (!/[\x80-\xff]/.test(line)) return line
+  const bytes = Buffer.from(line, 'latin1')
+  if (format !== 'zsh' || isUtf8(bytes)) return bytes.toString('utf8')
+  const plain: number[] = []
+  for (let i = 0; i < bytes.length; i++)
+    plain.push(bytes[i] === 0x83 && i + 1 < bytes.length ? bytes[++i]! ^ 32 : bytes[i]!)
+  return Buffer.from(plain).toString('utf8')
+}
+
 async function identify(
   lines: AsyncGenerator<string>,
   hint?: Shell,
-  forced?: Shell
+  forced?: Shell,
+  raw = false
 ): Promise<HistoryFile> {
   const prefix: string[] = []
   let format = forced
   while (prefix.length < 64) {
     const next = await lines.next()
     if (next.done) break
-    const line = prefix.length ? next.value : next.value.replace(/^\uFEFF/, '')
+    const line = prefix.length ? next.value : next.value.replace(/^(?:\uFEFF|\xEF\xBB\xBF)/, '')
     prefix.push(line)
     if (forced) break
     if (/^: +\d+:\d+;/.test(line)) format = 'zsh'
@@ -101,15 +114,17 @@ async function identify(
     else if (line.startsWith('- cmd:')) format = 'fish'
     if (format) break
   }
+  const source = format ?? hint ?? 'plain'
+  const text = (line: string) => (raw ? restore(line, source) : line)
   async function* replay() {
-    yield* prefix
+    for (const line of prefix) yield text(line)
     try {
-      yield* lines
+      for await (const line of lines) yield text(line)
     } catch {
       throw new HistoryError('读取历史中断。请检查文件与读取权限。')
     }
   }
-  return { format: format ?? hint ?? 'plain', lines: replay() }
+  return { format: source, lines: replay() }
 }
 
 async function* discover(
@@ -143,8 +158,8 @@ async function* discover(
       const id = stat.ino ? `${stat.dev}:${stat.ino}` : resolve(path)
       if (seen.has(id)) continue
       // The finally block closes the handle. Under Yarn PnP a second close fails with EBADF.
-      const lines = split(handle.createReadStream({ encoding: 'utf8', autoClose: false }))
-      const source = await identify(lines, hint, file ? shell : undefined)
+      const lines = split(handle.createReadStream({ encoding: 'latin1', autoClose: false }))
+      const source = await identify(lines, hint, file ? shell : undefined, true)
       seen.add(id)
       if (shell && source.format !== shell) continue
       matched = true

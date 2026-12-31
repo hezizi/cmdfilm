@@ -5,7 +5,8 @@ import { linkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { candidates } from '../src/history/source.ts'
-import { decode } from '../src/history/formats.ts'
+import { decode, type Shell } from '../src/history/formats.ts'
+import { scanHistory } from '../src/history/classify.ts'
 
 function setup(t: TestContext) {
   const home = mkdtempSync(join(tmpdir(), 'cmdfilm-private-'))
@@ -221,4 +222,65 @@ test('timestamp advice is limited to shells that can act on it', (t) => {
   write('.bash_history', 'ls')
   assert.match(run(['--doctor']), /HISTTIMEFORMAT/)
   assert.doesNotMatch(run(['--all']), advice)
+})
+
+async function commands(format: Shell, lines: string[]) {
+  const names: (string | null)[] = []
+  async function* files() {
+    yield { format, lines }
+  }
+  let ai = 0
+  await scanHistory({ files: files(), diagnostics: { unreadable: 0 } }, (e) => {
+    names.push(e.command)
+    ai += e.ai.length
+  })
+  return { names, ai }
+}
+
+test('Zsh stores some bytes of Chinese folder names escaped', (t) => {
+  const { run, write, home } = setup(t)
+  mkdirSync(join(home, '文档/项目'), { recursive: true })
+  // Written by a real Zsh for: ~/文档/项目
+  const stored = Buffer.from(
+    '7e2fe683b683a7e68381a32fe98381b9e783bbae'.replace(/^/, Buffer.from(': 1767319200:0;').toString('hex')),
+    'hex'
+  )
+  writeFileSync(write('.zsh_history', ''), stored)
+  assert.match(run(['--all', '--top', '3']), /cd +1 条/)
+  // Imported histories can hold ordinary UTF-8.
+  write('.zsh_history', ': 1767319200:0;~/文档/项目')
+  assert.match(run(['--all', '--top', '3']), /cd +1 条/)
+  write('.zsh_history', '')
+  write('.bash_history', '~/文档/项目')
+  assert.match(run(['--all', '--top', '3']), /cd +1 条/)
+})
+
+test('CMD and PowerShell accept arguments glued to a command and bare drives', async () => {
+  const lines = ['cd..', 'cd\\', 'cd\\Users\\PRIVATE', 'DIR/w', 'echo.', 'D:', 'd:\\', "echo don't", 'more.com x']
+  const names = ['cd', 'cd', 'cd', 'dir', 'echo', 'cd', 'cd', 'echo', 'more']
+  assert.deepEqual((await commands('cmd', lines)).names, names)
+  assert.deepEqual((await commands('powershell', ['cd..', 'D:', '.\\run.ps1'])).names, ['cd', 'cd', null])
+  assert.deepEqual((await commands('zsh', ['D:', 'dir/w'])).names, [null, null])
+  assert.deepEqual(await commands('cmd', ['cd.. && claude', 'D: && codex exec "x"']), {
+    names: ['cd', 'cd'],
+    ai: 2
+  })
+})
+
+test('escaped quotes never hide the command or its AI call', async () => {
+  assert.deepEqual(await commands('fish', ["- cmd: claude -p 'it\\\\'s'", "- cmd: git commit -m 'it\\\\'s' | cat"]), {
+    names: ['claude', 'git'],
+    ai: 1
+  })
+  assert.deepEqual(await commands('zsh', ["claude -p $'it\\'s'", 'git log "unfinished', '"unfinished']), {
+    names: ['claude', 'git', null],
+    ai: 1
+  })
+  // A backslash is an ordinary character between single quotes in Zsh and Bash.
+  assert.deepEqual((await commands('bash', ["echo 'a\\' && claude"])).ai, 1)
+})
+
+test('Zsh precommand modifiers are not the command', async () => {
+  const lines = ['noglob curl x', 'nocorrect rm x', 'builtin cd x']
+  assert.deepEqual((await commands('zsh', lines)).names, ['curl', 'rm', 'cd'])
 })

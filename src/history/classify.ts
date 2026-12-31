@@ -29,9 +29,9 @@ const known = new Set(
   mysql psql sqlite3 redis-cli mongosh jq yq ffmpeg ffprobe magick convert pandoc yt-dlp ollama
   brew apt apt-get dpkg yum dnf rpm pacman yay paru zypper apk snap flatpak nix nixos-rebuild port
   mise asdf direnv starship chezmoi stow neofetch fastfetch figlet cowsay sl omz atuin
-  dir cls copy move del ren md rd ipconfig tasklist taskkill winget scoop choco wsl explorer
+  dir cls copy move del ren md rd chdir pushd popd start chcp doskey title ver ipconfig tasklist taskkill winget scoop choco wsl explorer
   notepad powershell pwsh get-childitem set-location get-content get-process get-command get-help
-  select-string remove-item copy-item move-item new-item start-process
+  gci sls iwr irm select-string remove-item copy-item move-item new-item start-process
   claude codex gemini pi opencode cline grok omp agy cmdfilm
   `
     .trim()
@@ -57,12 +57,14 @@ export interface ScanResult {
 
 // Only split simple pipelines and conditional ANDs. On unfamiliar syntax,
 // retain a known leading executable but do not guess subsequent calls.
-function segments(body: string) {
+function segments(body: string, fish: boolean) {
   const result: string[][] = []
   let words: string[] = []
   let word = ''
   let quote = ''
   let started = false
+  // Fish, and $'...' in Zsh and Bash, allow \' between single quotes.
+  let literal = false
   const flush = () => {
     if (started) words.push(word)
     word = ''
@@ -70,7 +72,7 @@ function segments(body: string) {
   }
   for (let i = 0; i < body.length; i++) {
     const ch = body[i]!
-    if (ch === '\\' && quote !== "'") {
+    if (ch === '\\' && !(quote && literal)) {
       if (++i === body.length) break
       if (body[i] === '\n') continue
       word += body[i]
@@ -84,6 +86,7 @@ function segments(body: string) {
       word += ch
     } else if (ch === '"' || ch === "'") {
       quote = ch
+      literal = ch === "'" && !fish && body[i - 1] !== '$'
       started = true
     } else if (
       (ch === '|' && !['|', '&'].includes(body[i + 1]!)) ||
@@ -106,7 +109,8 @@ function segments(body: string) {
       started = true
     }
   }
-  if (quote) return { groups: [], nested: true }
+  // Words read before an unfinished quote are complete.
+  if (quote) return { groups: [result[0] ?? words], nested: true }
   flush()
   if (words.length) result.push(words)
   return { groups: result, nested: false }
@@ -116,8 +120,7 @@ function executable(words: string[]) {
   let index = 0
   while (
     /^[a-zA-Z_]\w*=/.test(words[index] ?? '') ||
-    words[index] === 'env' ||
-    words[index] === 'command'
+    ['env', 'command', 'builtin', 'noglob', 'nocorrect'].includes(words[index] ?? '')
   )
     index++
   const file = words[index] ?? ''
@@ -135,6 +138,13 @@ function jumps([path = '', ...rest]: string[], folder: Lookup) {
   return path.includes('/') && folder(path)
 }
 
+// CMD reads the letters before a slash or dot as the command, as in cd.. and dir/w. PowerShell
+// defines cd.. and cd\ as well.
+const glued = {
+  cmd: /^\s*@?(cd|chdir|md|mkdir|rd|rmdir|dir|cls|type|copy|move|del|echo)(?=[/.])/i,
+  powershell: /^\s*(cd)(?=\.\.|\/)/i
+}
+
 function classifyRecord(
   body: string,
   format: Format,
@@ -146,10 +156,14 @@ function classifyRecord(
     if (format === 'powershell') body = body.replace(/^\s*&\s+/, '')
     body = body.replaceAll('\\', '/')
   }
-  const { groups, nested } = segments(body)
+  const { groups, nested } = segments(body, format === 'fish')
   const calls = groups.map(executable)
   if (windows) {
-    for (const call of calls) call.name = call.name.toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, '')
+    for (const call of calls) call.name = call.name.toLowerCase().replace(/\.(exe|com|cmd|bat|ps1)$/, '')
+    const [, name] = glued[format].exec(body) ?? []
+    if (calls[0] && name) calls[0].name = name.toLowerCase()
+    // A bare drive letter switches to that drive.
+    else if (calls[0] && /^[a-z]:\/?$/i.test(groups[0]!.join(' '))) calls[0].name = 'cd'
   } else if (groups[0] && jumps(groups[0], folder)) {
     calls[0]!.name = 'cd'
   }
