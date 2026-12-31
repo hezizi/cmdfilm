@@ -31,7 +31,7 @@ export async function runCli(argv: string[], env: Environment): Promise<number> 
     return 2
   }
   if (q.view === 'help' || q.view === 'version') {
-    env.out((q.view === 'help' ? help : 'cmdfilm 0.3.0') + '\n')
+    env.out((q.view === 'help' ? help : 'cmdfilm 0.4.0') + '\n')
     return 0
   }
   try {
