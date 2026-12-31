@@ -17,7 +17,7 @@ const author = [
   ['██╗', '██║', '██║', '██║', '╚═╝']
 ]
 const join = (glyphs: string[][]) => glyphs[0]!.map((_, y) => glyphs.map((g) => g[y]).join(''))
-const large = join(letters)
+export const large = join(letters)
 const small = [
   '█▀▀ █▄ ▄█ █▀▄ █▀▀ █ █   █▄ ▄█',
   '█   █ ▀ █ █ █ █▀▀ █ █   █ ▀ █',

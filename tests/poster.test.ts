@@ -50,11 +50,11 @@ test('public PNG contains only aggregate data and valid RGB scanlines', async ()
     if (type === 'IHDR')
       assert.deepEqual(
         [chunk.readUInt32BE(4), chunk.readUInt32BE(8), chunk[12], chunk[13]],
-        [1080, 1350, 8, 2]
+        [1080, 1920, 8, 2]
       )
     if (type === 'IDAT') {
       const pixels = inflateSync(chunk.subarray(4))
-      assert.equal(pixels.length, 1350 * 3241)
+      assert.equal(pixels.length, 1920 * 3241)
       for (let i = 0; i < pixels.length; i += 3241) assert.equal(pixels[i], 0)
     }
     offset += size + 12
