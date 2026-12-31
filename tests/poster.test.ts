@@ -29,7 +29,14 @@ test('public PNG contains only aggregate data and valid RGB scanlines', async ()
     active: 2,
     run: 2,
     ai: 1,
-    months: [2, ...Array(11).fill(0)]
+    busiest: 1,
+    weekend: 0,
+    weekdays: [0, 0, 0, 1, 1, 0, 0],
+    months: [2, ...Array(11).fill(0)],
+    hours: Array.from({ length: 24 }, (_, h) => (h === 9 || h === 10 ? 1 : 0)),
+    firstDay: 3,
+    levels: [4, 4, ...Array(363).fill(0)],
+    badges: Array(8).fill(false)
   })
   const image = renderPoster(poster)
   assert.ok(image.equals(renderPoster(await data('git status'))))
