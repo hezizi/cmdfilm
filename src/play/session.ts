@@ -1,10 +1,13 @@
 import { emitKeypressEvents, type Key } from 'node:readline'
 import { PassThrough } from 'node:stream'
 import type { EventEmitter } from 'node:events'
-import type { Report } from '../render/text.ts'
+import type { Summary } from '../stats/aggregate.ts'
+import type { Query } from '../cli/args.ts'
+import { buildAnnualReport } from '../report/annual.ts'
+import { explorer } from './explore.ts'
 import { layoutScreens, relocate } from './screens.ts'
 import { initial, navigate } from './navigation.ts'
-import { frame } from './motion.ts'
+import { drawPage, frame } from './motion.ts'
 
 export interface Terminal {
   input: EventEmitter & {
@@ -29,12 +32,15 @@ export function playable({ input, output, term }: Terminal) {
 }
 
 export function runPlayback(
-  report: Report,
+  summary: Summary,
+  query: Query,
   terminal: Terminal,
   color: boolean
 ): Promise<number | 'static'> {
   const { input, output } = terminal
-  const layout = () => layoutScreens(report, output.columns, output.rows, color)
+  const explore = explorer(summary, query, color)
+  const report = summary.stats.days.length ? buildAnnualReport(summary) : undefined
+  const layout = () => (report ? layoutScreens(report, output.columns, output.rows, color) : [])
   let list = layout()
   let state = initial()
   let start = 0
@@ -83,6 +89,11 @@ export function runPlayback(
       if (closed) return
       clearTimeout(timer)
       try {
+        const page = explore.page(Math.min(88, output.columns - 4), output.rows - 6)
+        if (page) {
+          output.write(drawPage(page, output.columns, output.rows, color))
+          return
+        }
         const view = frame(
           list,
           state,
@@ -100,22 +111,29 @@ export function runPlayback(
     }
     function resize() {
       try {
-        if (!playable(terminal)) return finish('static')
-        const old = list[state.index]!
+        // Never replace a public screenshot with the private report on resize.
+        if (!playable(terminal)) return finish(explore.sharing() ? 0 : 'static')
+        const old = list[state.index]
         list = layout()
-        state = { ...state, index: relocate(old, list), animating: false }
+        state = { ...state, index: old ? relocate(old, list) : 0, animating: false }
         draw()
       } catch {
         fail()
       }
     }
     function press(s: string | undefined, key: Key) {
-      const next = navigate(
-        list,
-        state,
-        key.ctrl && key.name === 'c' ? 'ctrl-c' : (key.name ?? s ?? '')
-      )
+      const name = key.ctrl && key.name === 'c' ? 'ctrl-c' : (key.name ?? s ?? '')
+      if (name !== 'q' && name !== 'ctrl-c' && !state.help && explore.press(name)) {
+        state.animating = false
+        draw()
+        return
+      }
+      const next = navigate(list, state, name)
       if (next === state) return
+      if (next.index > state.index) {
+        const target = list[next.index]!
+        if (target.page === 1) explore.arrive(target.id)
+      }
       state = next
       if (state.exit !== null) return finish(state.exit)
       start = performance.now()

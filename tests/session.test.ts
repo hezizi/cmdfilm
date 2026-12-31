@@ -47,13 +47,13 @@ class Display extends EventEmitter {
   }
 }
 
-function setup() {
+function setup(flag = '-p') {
   const input = new Keyboard(),
     output = new Display()
   const terminal = { input, output, term: 'xterm' }
   const results = { out: '', err: '', reads: 0 }
   function run(args: string[] = [], file = 'annual') {
-    return runCli(['-p', ...args], {
+    return runCli([flag, ...args], {
       calendar: localCalendar(clock, 'Asia/Shanghai'),
       terminal,
       width: output.columns,
@@ -70,9 +70,9 @@ function setup() {
       }
     })
   }
-  async function enter() {
+  async function enter(file = 'annual') {
     const ready = once(output, 'write')
-    const code = run(['--no-color'])
+    const code = run(['--no-color'], file)
     await Promise.race([
       ready,
       code.then(() => {
@@ -179,4 +179,98 @@ test('interrupt, ESC, IO errors and resize all restore once', async () => {
     restored()
     assert.deepEqual(counts(), before)
   }
+})
+
+const down = '\x1b[B'
+const up = '\x1b[A'
+const right = '\x1b[C'
+const enterKey = '\r'
+const esc = '\x1b'
+const latest = (output: Display) => stripVTControlCharacters(output.frames.at(-1)!)
+
+test('interactive home, day details, paging, public summary and terminal restoration', async () => {
+  const { input, output, enter, restored } = setup('-i')
+  output.size(40, 16)
+  const { code } = await enter()
+  assert.match(latest(output), /今天 3 条 · 本月 8 条/)
+  input.key(down + enterKey)
+  assert.match(latest(output), /2026-01-03/)
+  input.key('[' + enterKey)
+  assert.match(latest(output), /2026-01-02[\s\S]*10:00 — 10:30[\s\S]*git/)
+  input.key(right)
+  assert.match(latest(output), /2026-01-03/)
+  input.key(enterKey + '\x1b[6~')
+  assert.match(latest(output), /2026-02-01/)
+  input.key('[')
+  assert.match(latest(output), /2026-01-03/)
+  input.key(esc)
+  await new Promise((resolve) => setTimeout(resolve, 550))
+  input.key(up.repeat(3) + enterKey)
+  assert.match(latest(output), /CmdFilm.*1\//)
+  input.key(right)
+  assert.doesNotMatch(latest(output), /codex|claude|\d\d:\d\d/)
+  input.key('q')
+  assert.equal(await code, 0)
+  for (const frame of output.frames) {
+    const rows = stripVTControlCharacters(frame).split('\n')
+    assert.ok(rows.length <= 16 && rows.every((row) => columns(row.trimEnd()) <= 40))
+  }
+  restored()
+})
+
+test('film guesses, AI branch, return to same shot and no repeat on rewind', async () => {
+  const { input, output, enter, restored } = setup()
+  const { code } = await enter()
+  input.key(down.repeat(5))
+  assert.match(latest(output), /猜一猜.*2026/)
+  input.key(down.repeat(2) + enterKey)
+  assert.match(latest(output), /猜对了！[\s\S]*git · 3 次/)
+  output.size(40, 16)
+  assert.match(latest(output), /猜对了/)
+  input.key(enterKey + up + down)
+  assert.match(latest(output), /群像/)
+  input.key(down)
+  assert.match(latest(output), /哪位 AI/)
+  input.key(' a')
+  assert.match(latest(output), /全部调用统计/)
+  input.key(down + enterKey)
+  assert.match(latest(output), /Claude Code[\s\S]*月活跃天数/)
+  for (let i = 0; i < 2; i++) {
+    input.key(esc)
+    await new Promise((resolve) => setTimeout(resolve, 550))
+  }
+  assert.match(latest(output), /幕间/)
+  input.key('m')
+  assert.match(latest(output), /继续放映/)
+  input.key(enterKey)
+  assert.match(latest(output), /幕间/)
+  input.key('q')
+  assert.equal(await code, 0)
+  restored()
+})
+
+test('explore works without dates or records and restores on interruption', async () => {
+  for (const file of ['empty', 'undated']) {
+    const { input, output, enter, restored } = setup('--interactive')
+    const { code } = await enter(file)
+    assert.doesNotMatch(latest(output), /放映年报|探索日历/)
+    input.key(enterKey)
+    assert.match(latest(output), file === 'empty' ? /历史诊断/ : /git/)
+    output.size(40, 16)
+    input.key('\x03')
+    assert.equal(await code, 130)
+    restored()
+  }
+})
+
+test('shrinking a shared view never prints the personal report', async () => {
+  const { input, output, enter, restored, results } = setup('-i')
+  const { code } = await enter()
+  input.key(up.repeat(2) + enterKey)
+  assert.match(latest(output), /CmdFilm/)
+  assert.doesNotMatch(latest(output), /codex|claude|\d\d:\d\d/)
+  output.size(30, 10)
+  assert.equal(await code, 0)
+  assert.equal(results.out, '')
+  restored()
 })

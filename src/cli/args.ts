@@ -9,6 +9,7 @@ export interface Query {
   file?: string
   plain: boolean
   play: boolean
+  interactive: boolean
   color: boolean
   top: number
 }
@@ -18,6 +19,7 @@ Every command tells a story.
 
   cmdfilm [年份] [选项]
   cmdfilm                今天、本月、今年
+  cmdfilm -i             进入探索首页，方向键选择，回车进入
   cmdfilm 2026           查看年度报告
   cmdfilm 2026 -p        逐幕放映，空格继续，? 帮助，q 退出
 
@@ -27,7 +29,8 @@ Every command tells a story.
       --all              全部留存历史
 
 独立视图
-  -p, --play             手动放映年报，默认今年
+  -i, --interactive      探索日历、排行、AI 与年报，默认今年
+  -p, --play             互动放映，m 打开探索，空格可跳过猜题
   -t, --top <n>          常用命令排行，默认今年
   -s, --share            公开截图摘要
       --ai               AI 搭档与调用记录
@@ -45,8 +48,8 @@ Every command tells a story.
 默认合并已导出的 HISTFILE 和各 Shell 的常用历史文件。--shell 可限定来源或指定文件格式。
 全部记录均无时间戳时，概览、排行和 AI 默认展示全部历史。
 CMD 当前会话可运行 doskey /history | cmdfilm --shell cmd --all。
-管道、重定向和 --plain 输出纯文本。放映需要交互终端，至少 40 列、16 行。
---top 和 --ai 可搭配任一范围。--play、--share 和 --heatmap 仅支持年度。`
+管道、重定向和 --plain 输出纯文本。探索与放映需要交互终端，至少 40 列、16 行。
+--top 和 --ai 可搭配任一范围。--interactive、--play、--share 和 --heatmap 仅支持年度。`
 
 export function parseArgs(args: string[], currentYear: number): Query {
   const {
@@ -61,6 +64,7 @@ export function parseArgs(args: string[], currentYear: number): Query {
       shell: { type: 'string' },
       file: { type: 'string', short: 'f' },
       plain: { type: 'boolean' },
+      interactive: { type: 'boolean', short: 'i' },
       play: { type: 'boolean', short: 'p' },
       share: { type: 'boolean', short: 's' },
       ai: { type: 'boolean' },
@@ -87,7 +91,7 @@ export function parseArgs(args: string[], currentYear: number): Query {
   if ((v.help || v.version) && (ranges || flags.length > 1)) throw new Error()
   if (v.top !== undefined && (!/^[1-9]\d*$/.test(v.top) || !Number.isSafeInteger(Number(v.top))))
     throw new Error()
-  if ((v.heatmap || v.share || v.play) && (v.today || v.all)) throw new Error()
+  if ((v.heatmap || v.share || v.play || v.interactive) && (v.today || v.all)) throw new Error()
   const views = [
     v.share && 'share',
     v.ai && 'ai',
@@ -95,7 +99,7 @@ export function parseArgs(args: string[], currentYear: number): Query {
     v.doctor && 'doctor',
     v.top && 'top'
   ] as const
-  if (views.filter(Boolean).length + Number(!!v.play) > 1) throw new Error()
+  if (views.filter(Boolean).length + Number(!!v.play) + Number(!!v.interactive) > 1) throw new Error()
   const view = views.find(Boolean)
   const range = v.today
     ? 'today'
@@ -108,6 +112,7 @@ export function parseArgs(args: string[], currentYear: number): Query {
           : 'overview'
   return {
     play: Boolean(v.play),
+    interactive: Boolean(v.interactive),
     range,
     file: v.file,
     shell,

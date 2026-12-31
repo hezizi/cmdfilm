@@ -34,15 +34,22 @@ export async function runCli(argv: string[], env: Environment): Promise<number> 
   }
   try {
     const data = await aggregate(env.source(q.file, q.shell), q.range, env.calendar)
-    const report = buildView(data, q)
     const color = q.color && !process.env.NO_COLOR
-    if (q.play && !q.plain && !report.empty && env.terminal && playable(env.terminal)) {
-      const status = await runPlayback(report, env.terminal, color)
-      if (status === 1) env.err('放映中断。可使用 --plain 查看静态年报。\n')
+    const interactive = q.interactive || q.play
+    if (
+      interactive &&
+      !q.plain &&
+      (q.interactive || data.stats.days.length) &&
+      env.terminal &&
+      playable(env.terminal)
+    ) {
+      const status = await runPlayback(data, q, env.terminal, color)
+      if (status === 1) env.err('交互中断。可使用 --plain 查看静态年报。\n')
       if (status !== 'static') return status
     }
+    const report = buildView(data, q)
     env.out(
-      !q.play && !q.plain && env.width && env.width >= 24 && env.terminal?.term !== 'dumb'
+      !interactive && !q.plain && env.width && env.width >= 24 && env.terminal?.term !== 'dumb'
         ? renderTerminal(report, env.width, color)
         : renderText(report)
     )

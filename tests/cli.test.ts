@@ -41,3 +41,15 @@ test('reject conflicting ranges, duplicate options and invalid counts before ope
     assert.equal(r.reads, 0)
   }
 })
+
+test('interactive mode falls back to text and rejects competing views before reading', async () => {
+  for (const flag of ['--play', '--ai', '--top', '--share', '--doctor', '--all', '--today', '-i']) {
+    const result = await cli(['-i', flag, ...(flag === '--top' ? ['5'] : [])], true)
+    assert.equal(result.code, 2)
+    assert.equal(result.reads, 0)
+  }
+  for (const args of [[], ['2026'], ['--year']]) {
+    const command = [...args, '-f', samplePath('annual')]
+    assert.deepEqual(await cli([...command, '-i']), await cli(command))
+  }
+})
