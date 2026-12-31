@@ -78,3 +78,29 @@ test('a handover plays both commands month by month and keeps the exact counts',
   }
   assert.match(renderText(report), /5 月　npm 50 条 · pnpm 10 条\n6 月　pnpm 20 条 · npm 0 条\n6 月，pnpm 的留存记录数反超。/)
 })
+
+test('the cover, keyword and credits draw the recorded months, not a stock landscape', async () => {
+  const { data } = await demo()
+  const report = buildAnnualReport(data)
+  const pictures = (months: number[], w: number, h: number) => {
+    const list = layoutScreens({ ...report, portrait: { ...report.portrait!, months } }, w, h, false)
+    return [list[0]!, ...['keyword', 'credits'].map((name) => list.find((s) => s.scene === name)!)]
+  }
+  const early = [90, 60, 30, 10, 5, 0, 0, 0, 0, 0, 0, 0]
+  for (const [w, h] of [
+    [40, 16],
+    [60, 20],
+    [80, 28],
+    [120, 40]
+  ] as const) {
+    const a = pictures(early, w, h),
+      b = pictures([...early].reverse(), w, h)
+    for (const [i, s] of a.entries()) {
+      const rows = s.lines(1)
+      assert.ok(rows.length <= h - 6 && rows.every((r) => columns(r) <= w - 4), s.title)
+      // The smallest credits leave no room for a picture.
+      if (h > 16 || i < 2) assert.notDeepEqual(rows, b[i]!.lines(1), `${w}×${h} ${s.title}`)
+    }
+  }
+  assert.match(pictures(early, 80, 28)[0]!.lines(1).join('\n'), /01 .*04 .*07 .*10 .*12/)
+})

@@ -11,35 +11,11 @@ export function strip(width: number, color: boolean) {
   return ink('▪  '.repeat(Math.floor(width / 3)).trimEnd(), muted, color)
 }
 
-// Render the same sunset motif as the souvenir, with an animated lake reflection.
-export function sunset(width: number, height: number, color: boolean, phase = 1) {
-  const horizon = Math.floor(height * 0.68)
-  const mid = Math.floor(width * 0.6)
-  const radius = Math.floor(horizon * 0.82)
-  const tones = [222, 215, 209, 203, 175]
-  return Array.from({ length: height }, (_, y) => {
-    let row = ''
-    for (let x = 0; x < width; x++) {
-      const dx = (x - mid) / 2
-      const dy = y - horizon + radius * 0.2 - (1 - phase) * radius
-      const star = (x * 37 + y * 73 + x * y * 3 + 23) % 113
-      const hill = Math.sin(x * 0.21) * height * 0.09 + Math.cos(x * 0.44) * 0.5
-      const ridge = horizon - 0.7 - ((Math.abs(x - mid) * height) / width) * 0.49 + hill
-      if (y >= horizon) {
-        const wave = Math.sin(x * 0.8 + y * 4 + phase * 10) + Math.sin(x * 0.23 + y * 7)
-        const light = Math.abs(dx) < radius * (1 - (y - horizon) / height) + wave * 1.2
-        row += ink(
-          light ? (wave > 0 ? '━' : '─') : wave > 1 ? '╌' : ' ',
-          light ? (y === horizon ? gold : coral) : iris,
-          color
-        )
-      } else if (y >= ridge) row += ink(y > ridge + 0.8 ? '█' : '▄', x < mid ? 63 : iris, color)
-      else if (dx * dx + dy * dy <= radius * radius)
-        row += ink(y >= horizon - 2 ? '▀' : '█', tones[Math.floor((y / horizon) * 5)]!, color)
-      else row += star < 3 ? ink(star === 0 ? '✦' : '·', sky, color) : ' '
-    }
-    return row
-  })
+// Label the months only where the picture keeps enough height.
+function landscape(p: Portrait, width: number, height: number, color: boolean, f: number) {
+  return height >= 7
+    ? [...skyline(p.months, width, height - 1, color, f), monthAxis(width, color)]
+    : skyline(p.months, width, height, color, f)
 }
 
 export function titleCard(
@@ -53,21 +29,24 @@ export function titleCard(
   const label = ink('行影  /  ' + p.year + '    ' + p.days.length + ' 个活跃日', gold, color)
   const tag = 'Every command tells a story.'
   if (width >= 56) {
-    const art = sunset(width - 27, Math.min(11, height - 2), color, f)
+    const side = Math.max(...year.map(columns)) >= 30 ? 35 : 27
+    const art = landscape(p, width - side, Math.min(12, height - 3), color, f)
     const left = [...year, '', ink('> CMDFILM_', jade, color)]
     const top = Math.floor((art.length - left.length) / 2)
     return [
       ...art.map((r, i) => {
         const l = left[i - top] ?? ''
-        return l + ' '.repeat(27 - columns(l)) + r
+        return l + ' '.repeat(side - columns(l)) + r
       }),
+      '',
       label,
       ink(tag, muted, color)
     ]
   }
   return [
     ...year,
-    ...sunset(width, Math.min(6, height - 7), color, f),
+    '',
+    ...landscape(p, width, Math.min(8, height - year.length - 3), color, f),
     label,
     ink(tag, muted, color)
   ]
@@ -168,7 +147,7 @@ export function credits(
   const footer = ink(p.current ? 'TO BE CONTINUED.' : 'FIN.', jade, color)
   const story = wrap(p.reason, w)
   const extra = height - rows.length - story.length - 2
-  const art = extra >= 5 ? sunset(w, Math.min(extra, 8), color, f) : []
+  const art = extra >= 5 ? landscape(p, w, Math.min(extra, 9), color, f) : []
   const content = [
     ...art,
     center(header, w),
@@ -188,7 +167,7 @@ export function keywordCard(p: Portrait, width: number, height: number, color: b
   const w = Math.min(56, width)
   const lines = wrap(p.reason, w)
   return [
-    ...sunset(w, Math.min(10, height - lines.length - 3), color, f),
+    ...landscape(p, w, Math.min(11, height - lines.length - 3), color, f),
     '',
     center(ink('✦   ' + p.word + '   ✦', gold, color), w),
     ...lines.map((l) => center(l, w))
