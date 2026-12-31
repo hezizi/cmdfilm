@@ -39,33 +39,35 @@ export function calendarRows(heat: Heat, width: number, color: boolean, fraction
   const values = new Map(heat.days.map((d) => [d.date, d.count]))
   const max = Math.max(1, ...values.values())
   const rows: string[] = []
+  // Static pages stop at 88 columns, so only a wide film doubles its days.
+  const size = width >= weeks * 2 + 4 ? 2 : 1
   const span = width >= weeks + 4 ? weeks : Math.min(27, Math.max(1, width - 4))
   for (let offset = 0; offset < weeks; offset += span) {
-    const size = Math.min(span, weeks - offset)
-    const labels = Array<string>(size).fill(' ')
+    const count = Math.min(span, weeks - offset)
+    const labels = Array<string>(count * size).fill(' ')
     const lines = Array<string>(7).fill('')
-    for (let w = 0; w < size; w++) {
+    for (let w = 0; w < count; w++) {
       for (let d = 0; d < 7; d++) {
         const n = begin + (w + offset) * 7 + d
         if (n < start || n > finish) {
-          lines[d] += ' '
+          lines[d] += ' '.repeat(size)
           continue
         }
         const date = dayString(n)
         if (date.endsWith('-01')) {
-          const index = Math.min(size - 2, w)
+          const index = Math.min(count * size - 2, w * size)
           labels[index] = date[5]!
           labels[index + 1] = date[6]!
         }
-        const count = values.get(date) ?? 0
-        const level = Math.min(3, Math.ceil((count * 4) / max) - 1)
+        const total = values.get(date) ?? 0
+        const level = Math.min(3, Math.ceil((total * 4) / max) - 1)
         const inactive = date > heat.today ? '+' : date < heat.from || date > heat.to ? '×' : '·'
         const cell =
           offset + w >= fraction * weeks
-            ? ' '
-            : count
-              ? ink('░▒▓█'[level]!, [137, 173, 215, 222][level]!, color)
-              : ink(inactive, 243, color)
+            ? ' '.repeat(size)
+            : total
+              ? ink('░▒▓█'[level]!.repeat(size), [137, 173, 215, 222][level]!, color)
+              : ink(inactive.padEnd(size), 243, color)
         lines[d] += cell
       }
     }
@@ -79,7 +81,9 @@ export function panelRows(
   width: number,
   color: boolean,
   fraction = 1,
-  accent = gold
+  accent = gold,
+  // Leave a line between bars where a tall film has room for it.
+  airy = false
 ) {
   const rows = [
     ...wrap(panel.headline ?? '', width, true).map((l) => ink(l, accent, color)),
@@ -97,10 +101,11 @@ export function panelRows(
     const details = Math.max(...bars.map((b) => columns(b.detail ?? '')))
     const gaps = details ? 7 : 5
     const track = Math.min(
-      36,
+      width > 88 ? Math.round(width * 0.5) : 36,
       width - names - counts - details - columns(panel.unit ?? '条') - gaps
     )
-    for (const b of bars) {
+    for (const [i, b] of bars.entries()) {
+      if (airy) rows.push(...(i || rows.length ? [''] : []))
       const value = String(b.count).padStart(counts) + ' ' + (panel.unit ?? '条')
       const right = value + (details ? '  ' + (b.detail ?? '').padStart(details) : '')
       if (track < 3) {
@@ -114,6 +119,7 @@ export function panelRows(
       rows.push(b.label + ' '.repeat(names - columns(b.label)) + '  ' + bar + '  ' + right)
     }
   }
+  if (airy && panel.note) rows.push('')
   if (panel.note) rows.push(...wrap(panel.note, width).map((l) => ink(l, accent, color)))
   return rows
 }
