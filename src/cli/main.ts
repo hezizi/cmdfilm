@@ -72,7 +72,8 @@ export async function runCli(argv: string[], env: Environment): Promise<number> 
     const report = buildView(data, q)
     if (q.demo) report.title = '演示 · 虚构数据  /  ' + report.title
     env.out(
-      !interactive && !q.plain && env.width && env.width >= 24 && env.terminal?.term !== 'dumb'
+      // A home page that cannot open falls back to the styled overview.
+      !q.play && !reel && !q.plain && env.width && env.width >= 24 && env.terminal?.term !== 'dumb'
         ? renderTerminal(report, env.width, color)
         : renderText(report)
     )

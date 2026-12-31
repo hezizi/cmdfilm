@@ -139,6 +139,8 @@ export function parseArgs(args: string[], currentYear: number): Query {
         : v.year || (view && view !== 'top' && view !== 'ai') || v.play || v.demo
           ? currentYear
           : 'overview'
+  // Without a range or a view, the home page is the default.
+  if (range === 'overview' && !view && !v.plain) v.interactive = true
   return {
     demo: Boolean(v.demo),
     noMotion: Boolean(v['no-motion']),
