@@ -108,6 +108,7 @@ export function buildAnnualReport(data: Summary): Report {
       note: '这是今年留存的第一条命令。'
     }),
     chapter('overview', '第一章 · 全景', {
+      spotlight: s.total,
       lines: [
         `${s.total} 条命令 · ${s.days.length} 天活跃`,
         `${s.rank.length} 种主命令 · 活跃日均 ${(s.total / s.days.length).toFixed(1)} 条`,
@@ -132,6 +133,7 @@ export function buildAnnualReport(data: Summary): Report {
   if (change) chapters.push(change)
   chapters.push(
     chapter('focus', '第六章 · 特写', {
+      spotlight: day.count,
       lines: [
         day.date,
         `${day.count} 条命令 · ${day.names.size} 种主命令`,

@@ -1,4 +1,5 @@
-import { columns, gold, ink, jade } from '../render/terminal.ts'
+import { columns, gold, ink } from '../render/terminal.ts'
+import { theme } from '../render/visual.ts'
 import type { State } from './navigation.ts'
 import type { Screen } from './screens.ts'
 
@@ -8,6 +9,9 @@ const help = [
   '↑ / ↓           上一幕 / 下一幕',
   'Home / End      序幕 / 尾声',
   'r               重播本屏动画',
+  'm               探索首页',
+  'c / a           日历 / AI 搭档',
+  '猜题时 ↑ ↓ 选择，回车揭晓，空格跳过',
   '? / Esc         关闭帮助',
   'q               退出放映'
 ]
@@ -23,30 +27,76 @@ export function frame(
   const screen = list[state.index]!
   const duration = screen.effect === 'calendar' ? 720 : 480
   const progress = state.animating ? Math.min(1, elapsed / duration) : 1
-  const accent = screen.id === 'ai' ? jade : gold
-  const width = Math.min(88, cols - 4)
-  const left = ' '.repeat(Math.floor((cols - width) / 2))
-  const center = (s: string) => ' '.repeat(Math.max(0, Math.floor((width - columns(s)) / 2))) + s
+  const [icon, accent] = theme(screen.id)
   const chapter = screen.chapter
   const page = chapter
     ? '幕 ' + chapter + '/' + list.at(-1)!.chapter + '  ' + screen.page + '/' + screen.pages
     : ''
-  const label = state.help ? '放映帮助' : screen.title
-  const header =
-    ink(label, accent, color) + ' '.repeat(Math.max(1, width - columns(label + page))) + page
-  const line = ink('─'.repeat(width), 240, color)
-  const content = state.help ? help : screen.lines(progress)
-  const indent = ' '.repeat(
-    Math.max(0, Math.floor((width - Math.max(...content.map(columns))) / 2))
-  )
-  const body = content.map((l) => (chapter || state.help ? indent + l : center(l)))
-  const before = Math.floor((rows - 6 - body.length) / 2)
+  const label = state.help ? '?  放映帮助' : (chapter ? icon + '  ' : '') + screen.title
+  const content = state.help ? help : screen.lines(progress, state.cursor)
   const action = !chapter ? '开始放映' : progress < 1 ? '跳过动画' : '下一屏'
+  const branch = screen.plot
+    ? '[] 读数'
+    : screen.id === 'ai'
+      ? 'a 搭档'
+      : screen.id === 'calendar'
+        ? 'c 选日'
+        : ''
   const prompt = state.help
     ? 'Esc 返回  ·  q 退出'
     : state.index === list.length - 1
-      ? '← 回看  ·  ? 帮助  ·  q 退出'
-      : 'Space ' + action + '  ·  ? 帮助  ·  q 退出'
+      ? '← 回看  ·  m 探索  ·  q 退出'
+      : 'Space ' + action + '  ' + (branch || '? 帮助') + '  m 探索  q 退出'
+  const text = drawPage(
+    {
+      label,
+      page,
+      content,
+      prompt,
+      accent,
+      centered: !chapter && !state.help,
+      progress: chapter ? state.index / (list.length - 1) : undefined
+    },
+    cols,
+    rows,
+    color
+  )
+  return { text, done: progress === 1 }
+}
+
+export interface Page {
+  label: string
+  page: string
+  content: string[]
+  prompt: string
+  accent?: number
+  centered?: boolean
+  progress?: number
+}
+
+export function drawPage(
+  { label, page, content, prompt, accent = gold, centered, progress }: Page,
+  cols: number,
+  rows: number,
+  color: boolean
+) {
+  const width = Math.min(88, cols - 4)
+  const left = ' '.repeat(Math.floor((cols - width) / 2))
+  const center = (s: string) => ' '.repeat(Math.max(0, Math.floor((width - columns(s)) / 2))) + s
+  const header =
+    ink(label, accent, color) + ' '.repeat(Math.max(1, width - columns(label + page))) + page
+  const line = ink('─'.repeat(width), 240, color)
+  const indent = ' '.repeat(
+    Math.max(0, Math.floor((width - Math.max(...content.map(columns))) / 2))
+  )
+  const body = content.map((l) => (!centered ? indent + l : center(l)))
+  const before = Math.floor((rows - 6 - body.length) / 2)
+  const filled = Math.round((progress ?? 0) * width)
+  const footer =
+    progress === undefined
+      ? line
+      : ink('━'.repeat(filled), accent, color) + ink('─'.repeat(width - filled), 240, color)
+  const shortcuts = columns(prompt) > width ? prompt.replaceAll('  ', ' ') : prompt
   const lines = [
     '',
     header,
@@ -54,10 +104,14 @@ export function frame(
     ...Array<string>(before).fill(''),
     ...body,
     ...Array<string>(rows - 6 - body.length - before).fill(''),
-    line,
-    center(prompt)
+    footer,
+    center(
+      shortcuts.replace(/Space|Enter|Esc|←|→|↑|↓|\[|\]|\b[a-z]\b|\?/g, (key) =>
+        ink(key, accent, color)
+      )
+    )
   ]
   // Leave a row clear to avoid scrolling the alternate buffer.
   const text = '\x1b[H' + lines.map((s) => left + s + '\x1b[K').join('\r\n') + '\x1b[J'
-  return { text, done: progress === 1 }
+  return text
 }

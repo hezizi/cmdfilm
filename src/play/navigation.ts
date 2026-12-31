@@ -5,6 +5,7 @@ export interface State {
   animating: boolean
   help: boolean
   exit: number | null
+  cursor?: number
 }
 
 export function initial(): State {
@@ -19,6 +20,11 @@ export function navigate(list: Screen[], state: State, key: string): State {
   if (help) return state
 
   const current = list[index]!
+  if (current.plot && (key === '[' || key === ']')) {
+    const { size, peak } = current.plot
+    const cursor = ((state.cursor ?? peak) + (key === '[' ? -1 : 1) + size) % size
+    return { ...state, cursor, animating: false }
+  }
   let next = index
   switch (key) {
     case 'r':
@@ -50,5 +56,5 @@ export function navigate(list: Screen[], state: State, key: string): State {
   }
   const target = list[next]
   if (next === index || !target) return state
-  return { ...state, index: next, animating: next > index && !!target.effect }
+  return { ...state, index: next, cursor: undefined, animating: next > index && !!target.effect }
 }

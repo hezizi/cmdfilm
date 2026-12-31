@@ -13,6 +13,7 @@ export interface Bar {
   detail?: string
 }
 export interface Panel {
+  spotlight?: number
   lines: string[]
   heat?: Heat
   bars?: Bar[]

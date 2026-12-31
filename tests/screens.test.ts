@@ -81,3 +81,33 @@ test('Space finishes a reveal exactly once, arrows bypass and back does not repl
   key('q')
   assert.equal(state.exit, 0)
 })
+
+test('monthly and hourly plots expose every count, wrap around and reset across scenes', async () => {
+  const data = await aggregate(fixture('annual'), 2026, cal)
+  for (const [w, h] of [
+    [40, 16],
+    [80, 24]
+  ] as const) {
+    const screens = layoutScreens(buildAnnualReport(data), w, h, false)
+    const plots = screens.filter((screen) => screen.plot)
+    assert.equal(plots.length, 2)
+    for (const plot of plots) {
+      const counts = plot.id === 'hours' ? data.stats.hours : data.stats.months
+      const index = screens.indexOf(plot)
+      let state = { ...initial(), index, animating: true }
+      const start = plot.plot!.peak
+      for (let i = 0; i < counts.length; i++) {
+        state = navigate(screens, state, ']')
+        const n = (start + i + 1) % counts.length
+        assert.equal(state.cursor, n)
+        assert.equal(state.animating, false)
+        const lines = plot.lines(1, state.cursor)
+        assert.ok(lines.some((s) => s.includes('▲')))
+        assert.ok(lines.at(-1)!.endsWith('· ' + counts[n] + ' 条'))
+      }
+      state = navigate(screens, state, '[')
+      assert.equal(state.cursor, (start + counts.length - 1) % counts.length)
+      assert.equal(navigate(screens, state, 'right').cursor, undefined)
+    }
+  }
+})

@@ -2,12 +2,9 @@ import { stripVTControlCharacters } from 'node:util'
 import { dayNumber, dayString, weekdayIndex } from '../stats/calendar.ts'
 import type { Heat, Panel, Report } from './text.ts'
 
-export const gold = 215
-export const jade = 115
+import { gold, ink, sky, theme } from './visual.ts'
+export { gold, ink, jade } from './visual.ts'
 export const legendText = '░▒▓█ 少到多  · 空  × 范围外  + 未来'
-export const ink = (text: string, tone: number, color: boolean) =>
-  color && text ? `\x1b[38;5;${tone}m${text}\x1b[0m` : text
-
 // Our alphabet is fixed: CJK copy, ASCII names, and narrow box/block characters.
 export function columns(text: string) {
   let result = 0
@@ -105,7 +102,8 @@ export function panelRows(
       }
       const filled = Math.ceil((b.count / max) * track * fraction)
       const bar =
-        ink('█'.repeat(filled), b.count === max ? accent : 245, color) + ' '.repeat(track - filled)
+        ink((b.count === max ? '█' : '▓').repeat(filled), b.count === max ? accent : sky, color) +
+        ' '.repeat(track - filled)
       rows.push(b.label + ' '.repeat(names - columns(b.label)) + '  ' + bar + '  ' + right)
     }
   }
@@ -117,12 +115,12 @@ export function renderTerminal(report: Report, columnsAvailable: number, color: 
   const width = Math.max(16, Math.min(88, columnsAvailable - 4))
   const rows = wrap(report.title, width).map((s) => ink(s, gold, color))
   for (const c of report.chapters) {
-    const accent = c.id === 'ai' ? jade : gold
+    const [icon, accent] = theme(c.id)
     if (c.title) {
       rows.push(
         '',
         ink('─'.repeat(width), 240, color),
-        ...wrap(c.title, width).map((s) => ink(s, accent, color))
+        ...wrap(icon + '  ' + c.title, width).map((s) => ink(s, accent, color))
       )
     }
     for (const panel of c.panels) rows.push('', ...panelRows(panel, width, color, 1, accent))

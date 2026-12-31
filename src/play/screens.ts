@@ -1,7 +1,9 @@
-import type { Report } from '../render/text.ts'
-import { calendarRows, gold, ink, jade, legendText, panelRows, wrap } from '../render/terminal.ts'
+import type { Bar, Report } from '../render/text.ts'
+import { calendarRows, gold, ink, legendText, panelRows, wrap } from '../render/terminal.ts'
 
-type Frame = (fraction: number) => string[]
+import { histogram, theme, muted } from '../render/visual.ts'
+
+type Frame = (fraction: number, cursor?: number) => string[]
 export interface Screen {
   id: string
   title: string
@@ -12,6 +14,7 @@ export interface Screen {
   pages: number
   effect?: 'calendar' | 'bars'
   lines: Frame
+  plot?: { size: number; peak: number }
 }
 
 const digits = [
@@ -27,11 +30,21 @@ const digits = [
   '███/█ █/███/  █/███'
 ]
 
+function axis(bars: Bar[], spacing: number) {
+  const stride = spacing === 1 ? 6 : spacing === 2 ? 3 : 1
+  return bars
+    .map((bar, i) => (i % stride === 0 ? bar.label.slice(0, 2).padEnd(spacing * stride) : ''))
+    .join('')
+    .trimEnd()
+}
+
+function numerals(value: string, tone: number, color: boolean) {
+  const glyphs = [...value].map((d) => digits[Number(d)]!.split('/'))
+  return Array.from({ length: 5 }, (_, i) => ink(glyphs.map((g) => g[i]).join('  '), tone, color))
+}
+
 function cover(title: string, color: boolean): Screen {
-  const year = [...title.slice(-4)].map((d) => digits[Number(d)]!.split('/'))
-  const rows = Array.from({ length: 5 }, (_, i) =>
-    ink(year.map((g) => g[i]).join('  '), gold, color)
-  )
+  const rows = numerals(title.slice(-4), gold, color)
   return {
     id: 'cover',
     title,
@@ -55,7 +68,7 @@ export function layoutScreens(
   const result = [cover(report.title, color)]
   for (const [index, { id, title, panels }] of report.chapters.entries()) {
     const chapter: Screen[] = []
-    const accent = id === 'ai' ? jade : gold
+    const [, accent] = theme(id)
     for (const [panel, p] of panels.entries()) {
       function append(lines: Frame, offset: number, effect?: Screen['effect']) {
         chapter.push({
@@ -96,8 +109,43 @@ export function layoutScreens(
         continue
       }
 
+      if (p.bars && ((id === 'hours' && panel === 0) || (id === 'calendar' && panel === 1))) {
+        const bars = p.bars
+        const values = bars.map((b) => b.count)
+        const peak = values.indexOf(Math.max(...values))
+        const spacing = Math.min(4, Math.floor(width / bars.length))
+        const chartHeight = Math.min(8, height - 4)
+        append(
+          (fraction, cursor = peak) => {
+            const current = bars[cursor]!
+            const pointer = ' '.repeat(cursor * spacing) + ink('▲', gold, color)
+            return [
+              ink('◆  ' + p.lines[0], accent, color),
+              ...histogram(values, chartHeight, spacing, color, accent, cursor, fraction),
+              pointer,
+              ink(axis(bars, spacing), muted, color),
+              ink(current.label + ' · ' + current.count + ' 条', gold, color)
+            ]
+          },
+          0,
+          'bars'
+        )
+        chapter.at(-1)!.plot = { size: bars.length, peak }
+        continue
+      }
+
       const render = (f: number) => panelRows(p, width, color, f, accent)
       const final = render(1)
+      if (
+        p.spotlight !== undefined &&
+        String(p.spotlight).length * 5 - 2 <= width &&
+        final.length + 5 <= height
+      ) {
+        const rows = numerals(String(p.spotlight), accent, color)
+        if (final.length + 6 <= height) rows.push('')
+        append(() => [...rows, ...final], 0)
+        continue
+      }
       const pages = Math.ceil(final.length / height)
       const size = Math.ceil(final.length / pages)
       for (let offset = 0; offset < final.length; offset += size) {
