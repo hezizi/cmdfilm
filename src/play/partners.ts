@@ -47,13 +47,17 @@ export function partnerPanel(data: Summary, index: number, width: number, height
     height,
     color
   )
-  const foot = [
-    modeBars(tool.modes)
-      .filter((m) => m.count)
-      .map((m) => m.label + ' ' + m.count)
-      .join(' · '),
-    ...(tool.first ? [ink(tool.first + ' → ' + tool.last, muted, color)] : [])
-  ]
+  // Keep each mode with its count, borrowing a chart row when needed.
+  const foot: string[] = []
+  for (const { label, count } of modeBars(tool.modes)) {
+    if (!count) continue
+    const item = label + ' ' + count
+    const last = foot.at(-1)
+    const line = last ? last + ' · ' + item : item
+    if (last && columns(line) <= width) foot[foot.length - 1] = line
+    else foot.push(item)
+  }
+  if (tool.first) foot.push(ink(tool.first + ' → ' + tool.last, muted, color))
   if (!tool.months.size) return [...head, ...gap, ...foot]
   const months = Array.from({ length: 12 }, (_, i) => ({
     label: pad(i + 1),
@@ -75,12 +79,14 @@ export function partnerPanel(data: Summary, index: number, width: number, height
 function overview(data: Summary, width: number, height: number, color: boolean) {
   const { ai } = data
   const gap = height >= 14 ? [''] : []
+  const leaders = ai.leaders.slice(0, 2).join(' / ')
+  const label = columns('相伴最多  ' + leaders) <= width ? '相伴最多  ' : '最多  '
   return [
     ...headline(ai.total, ai.days ? [ai.days + ' 个相伴日'] : [], jade, width, height, color),
     ...gap,
     ...panelRows({ lines: ['调用方式'], bars: modeBars(ai.modes), unit: '次' }, width, color, 1, jade),
     ...gap,
-    ...(ai.days ? [ink('相伴最多  ' + ai.leaders.slice(0, 2).join(' / '), gold, color)] : []),
+    ...(ai.days ? [ink(label + leaders, gold, color)] : []),
     ...(ai.multi ? [ai.multi + ' 天有多位搭档同场'] : [])
   ]
 }

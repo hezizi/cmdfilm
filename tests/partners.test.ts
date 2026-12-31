@@ -53,6 +53,28 @@ test('partners are listed by the days shown, and choosing one never moves the pa
   assert.deepEqual(days, days.toSorted((a, b) => b - a))
 })
 
+test('long tied names and four large mode counts stay inside the partner panel', async () => {
+  const sample = (calls: string[]) =>
+    aggregate(calls.map((cmd) => ': 1767319200:0;' + cmd), 2026, calendar)
+  const tied = await sample(['claude', 'agy'])
+  const busy = await sample(
+    Array(100).fill(['codex', 'codex resume', 'codex exec test', 'codex review']).flat()
+  )
+  for (const color of [true, false]) {
+    const leaders = partnersPage(tied, 0, 70, 10, color)
+    assert.ok(leaders.every((row) => columns(row) <= 70))
+    assert.match(leaders.join('\n'), /Antigravity \/ Claude Code/)
+    for (const [width, height, lines] of [
+      [70, 18, partnersPage(busy, 1, 70, 18, color)],
+      [36, 10, partnerPanel(busy, 0, 36, 10, color)]
+    ] as const) {
+      assert.ok(lines.length <= height && lines.every((row) => columns(row) <= width))
+      for (const mode of ['交互', '恢复', '单次', '审查'])
+        assert.ok(lines.join('\n').includes(mode + ' 100'))
+    }
+  }
+})
+
 test('the ribbon gives every partner a visible share that adds up to the full width', () => {
   for (const [counts, width] of [
     [[1000, 1, 1], 36],
