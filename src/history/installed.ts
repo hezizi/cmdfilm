@@ -4,20 +4,26 @@ import { isAbsolute, join, normalize, posix, sep, win32 } from 'node:path'
 // Folder listings only. Never run, open or resolve anything found on PATH.
 export function installedCommands(
   env: NodeJS.ProcessEnv,
-  platform = process.platform
+  platform = process.platform,
+  list = (dir: string) => readdirSync(dir, { withFileTypes: true })
 ): (name: string) => boolean {
   const windows = platform === 'win32'
   const { delimiter, isAbsolute } = windows ? win32 : posix
   let names: Set<string> | undefined
-  function list() {
+  function collect() {
     const found = new Set<string>()
     // A relative entry would expose whatever happens to be in the working directory.
-    for (const dir of new Set((env.PATH ?? '').split(delimiter).filter((d) => isAbsolute(d)))) {
+    // On Windows an entry may be quoted, and one starting with two slashes is a network share.
+    const dirs = (env.PATH ?? '')
+      .split(delimiter)
+      .map((d) => (windows ? d.replaceAll('"', '') : d))
+      .filter((d) => isAbsolute(d) && !(windows && /^[\\/]{2}/.test(d)))
+    for (const dir of new Set(dirs)) {
       try {
-        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        for (const entry of list(dir)) {
           if (entry.isDirectory()) continue
           if (!windows) found.add(entry.name)
-          else if (/\.(exe|cmd|bat|ps1)$/i.test(entry.name))
+          else if (/\.(exe|com|cmd|bat|ps1)$/i.test(entry.name))
             found.add(entry.name.toLowerCase().replace(/\.[^.]+$/, ''))
         }
       } catch {
@@ -26,12 +32,13 @@ export function installedCommands(
     }
     return found
   }
-  return (name) => (names ??= list()).has(name)
+  return (name) => (names ??= collect()).has(name)
 }
 
 // New terminals start at home, so relative paths are tried there. Other locations are never
 // touched, since looking at them could reach a network drive.
-export function homeFolders({ HOME: home }: NodeJS.ProcessEnv): (path: string) => boolean {
+export function homeFolders(env: NodeJS.ProcessEnv): (path: string) => boolean {
+  const home = env.HOME || env.USERPROFILE
   const seen = new Map<string, boolean>()
   function check(path: string) {
     if (!home || !isAbsolute(home) || path.split('/').includes('..')) return false

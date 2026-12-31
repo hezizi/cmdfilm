@@ -34,6 +34,18 @@ test('Windows commands drop their extension and case', (t) => {
   assert.equal(installed('acme'), true)
   assert.equal(installed('tool'), true)
   assert.equal(installed('notes'), false)
+  writeFileSync(join(dir, 'old.COM'), '')
+  assert.equal(installedCommands({ PATH: `"${dir}"` }, 'win32')('old'), true)
+})
+
+test('network folders on a Windows PATH are never listed', () => {
+  const read: string[] = []
+  const list = (dir: string) => {
+    read.push(dir)
+    return []
+  }
+  installedCommands({ PATH: '\\\\server\\tools;//server/tools;C:\\bin' }, 'win32', list)('acme')
+  assert.deepEqual(read, ['C:\\bin'])
 })
 
 test('the packaged CLI names installed commands privately but never in the share view', (t) => {
@@ -67,6 +79,8 @@ test('only folders inside the home folder are confirmed', (t) => {
   assert.equal(folder('work/../../' + home.split('/').at(-1)), false)
   assert.equal(folder(tmpdir()), false)
   assert.equal(homeFolders({})('work/app'), false)
+  // CMD and PowerShell set no HOME, but may still read a Git Bash history.
+  assert.equal(homeFolders({ USERPROFILE: home })('work/app'), true)
 })
 
 test('folder checks do not follow links outside the home folder', (t) => {
